@@ -1,6 +1,6 @@
 import { createLabWorkspaceStore } from '../src/core/labPersistence';
 import { readCustomLabPackage } from '../src/core/customLabPackage';
-import { createLabSession, incorrectEvidence, matchesLabObservation, verifyLabState } from '../src/core/labSession';
+import { buildAttemptReport, createLabSession, executeLabCommand, incorrectEvidence, matchesLabObservation, verifyLabState } from '../src/core/labSession';
 import { PRACTICAL_LABS } from '../src/data/labs';
 import test from 'node:test';
 import assert from 'node:assert';
@@ -529,7 +529,7 @@ test('Pacotes personalizados validam versão e preservam múltiplas tarefas', ()
 });
 
 test('Fontes de evidência dos Labs 02 a 05 correspondem aos registros da tentativa', () => {
-  for (const lab of PRACTICAL_LABS.slice(1)) {
+  for (const lab of PRACTICAL_LABS.slice(1).filter(lab => !lab.tasks.some(task => task.traceEvidence))) {
     const session = createLabSession();
     for (const task of lab.tasks.filter(item => item.evidence?.length)) {
       const os = task.targetOS === 'windows' ? 'windows' : 'linux';
@@ -702,4 +702,32 @@ test('Revisões de laboratório preservam a ordem e rejeitam pré-requisitos inv
   assert.deepEqual(lab.tasks[1].requires, [lab.tasks[0].id]);
   assert.throws(() => readCustomLabPackage(make([second, first])), /pré-requisitos/);
   assert.throws(() => readCustomLabPackage(make([first, { ...second, id: 'origem' }])), /repetido/);
+});
+
+test('Lab comparativo exige rastro coerente com abertura, leitura e código de saída', () => {
+  const lab = PRACTICAL_LABS.find(item => item.id === 'lab-execucao-kernel-v1')!;
+  const session = createLabSession();
+  for (const task of lab.tasks) {
+    const os = task.targetOS === 'windows' ? 'windows' : 'linux';
+    const command = task.validationCommand!;
+    const result = executeLabCommand(lab.id, session, os, command, true);
+    const criterion = task.traceEvidence!;
+    assert.equal(result.exitCode, criterion.exitCode);
+    assert.ok(matchesLabObservation(task, os, command, result));
+    assert.equal(matchesLabObservation(task, os, command, { ...result, syscalls: [] }), false);
+    const record = session.logs.findLast(log => log.commandLine === command && log.executionTrace?.length);
+    assert.equal(record?.attemptId, session.id);
+    assert.equal(record?.commandExitCode, criterion.exitCode);
+    const calls = record?.executionTrace ?? [];
+    const read = os === 'linux' ? 'read(' : 'NtReadFile(';
+    assert.equal(calls.some(trace => trace.syscall.startsWith(read)), criterion.exitCode === 0);
+    if (os === 'windows') {
+      assert.equal(record?.eventId, undefined);
+      assert.equal(record?.processName, 'PowerShell');
+      assert.equal(calls.some(trace => trace.syscall.startsWith('NtCreateUserProcess')), false);
+    }
+  }
+  const report = buildAttemptReport(lab, session);
+  assert.equal(report.labRevision, 1);
+  assert.equal(report.logs.filter(log => log.executionTrace).length, 4);
 });

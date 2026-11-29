@@ -110,6 +110,7 @@ export type OperationalPosture = 'red-team' | 'blue-team';
 
 export interface ForensicLogRecord {
   commandExitCode?: number;
+  executionTrace?: SyscallTrace[];
   labId?: string;
   attemptId?: string;
   id: string;
@@ -160,6 +161,7 @@ export interface LabTask {
   hint: string;
   validateWithEngineFlag?: boolean;
   validationCommand?: string;
+  traceEvidence?: { exitCode: number; operation: string; returnCode: number | string };
   alternativeCommands?: string[];
   evidence?: { label: string; expected: string }[];
   requires?: string[];
@@ -170,6 +172,7 @@ export interface LabTask {
 }
 
 export interface LabDefinition {
+  revision?: number;
   publication?: { projectId: string; version: number; publishedAt: string };
   id: string;
   moduleSlug: string;

@@ -200,7 +200,7 @@ export function App() {
   };
 
   const runSessionCommand = (os: OSType, command: string) => {
-    const result = executeLabCommand(activeLabId, activeSession, os, command);
+    const result = executeLabCommand(activeLabId, activeSession, os, command, activeScenario?.tasks.some(task => task.traceEvidence));
     onSessionChange();
     if (result.syscalls) handleRecordSyscalls(result.syscalls);
     if (result.edrAlerts) handleRecordEDRAlerts(result.edrAlerts);

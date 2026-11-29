@@ -343,19 +343,20 @@ export class WindowsSimulatorEngine {
 
     this.inspectEDR(trimmed, edrAlerts);
 
-    // Auditoria Forense Windows Event Viewer: Event ID 4688 (Process Creation)
+    const isShellRead = ['type', 'cat', 'get-content'].includes(baseCommand.toLowerCase());
     forensicLogs.push({
       id: Math.random().toString(),
       timestamp,
       os: 'windows',
       source: 'Security.evtx',
-      eventId: 4688,
+      eventId: isShellRead ? undefined : 4688,
+      facility: isShellRead ? 'SHELL_READ' : undefined,
       severity: 'INFO',
       user: this.currentUser,
       computer: 'WINLINX-WIN-2026',
-      processName: `${baseCommand}.exe`,
+      processName: isShellRead ? 'PowerShell' : `${baseCommand}.exe`,
       commandLine: trimmed,
-      details: `Novo Processo Criado: ${baseCommand}.exe | Linha de Comando: "${trimmed}" | Usuário: ${this.currentUser} | TokenElevation: ${this.currentUser.includes('SYSTEM') ? 'TokenElevationTypeFull (Elevated)' : 'TokenElevationTypeDefault'}`,
+      details: isShellRead ? `Get-Content processado na sessão PowerShell: "${trimmed}"` : `Novo Processo Criado: ${baseCommand}.exe | Linha de Comando: "${trimmed}" | Usuário: ${this.currentUser} | TokenElevation: ${this.currentUser.includes('SYSTEM') ? 'TokenElevationTypeFull (Elevated)' : 'TokenElevationTypeDefault'}`,
       mitreRef: edrAlerts.length > 0 ? edrAlerts[0].mitreId : undefined
     });
 
@@ -495,16 +496,17 @@ export class WindowsSimulatorEngine {
     const cmd = tokens[0].toLowerCase();
     const args = tokens.slice(1);
 
+    const isShellRead = ['type', 'cat', 'get-content'].includes(cmd);
     syscalls.push({
       id: Math.random().toString(),
       timestamp: new Date().toLocaleTimeString(),
       os: 'windows',
-      syscall: `NtCreateUserProcess("${cmd}")`,
+      syscall: isShellRead ? `PowerShell · Get-Content (${cmd})` : `NtCreateUserProcess("${cmd}")`,
       subsystem: 'Process',
       parameters: args.join(' '),
       returnCode: 0,
-      ringLevel: 'Ring 0 (Kernel Mode)',
-      explanation: 'O Executive do Windows cria o objeto EPROCESS e aloca a PEB (Process Environment Block).'
+      ringLevel: isShellRead ? 'Ring 3 (User Mode)' : 'Ring 0 (Kernel Mode)',
+      explanation: isShellRead ? 'O cmdlet executa no processo do PowerShell no cenário.' : 'O Executive do Windows cria o objeto EPROCESS e aloca a PEB (Process Environment Block).'
     });
 
     switch (cmd) {
@@ -735,17 +737,20 @@ Mode                LastWriteTime         Length Name
         const normalized = this.normalizeWindowsPath(args[0]);
         const node = this.getNodeByWindowsPath(normalized);
 
-        syscalls.push({
-          id: Math.random().toString(),
-          timestamp: new Date().toLocaleTimeString(),
-          os: 'windows',
-          syscall: `NtOpenFile(Handle, FILE_READ_DATA, DACL_CHECK)`,
-          subsystem: 'FileSystem',
-          parameters: `Path="${normalized}"`,
-          returnCode: 0,
-          ringLevel: 'Ring 0 (Kernel Mode)',
-          explanation: 'O Security Reference Monitor (SRM) do kernel valida a DACL do arquivo com o token de segurança da thread.'
-        });
+        const streamIdx = args.findIndex(a => a.toLowerCase() === '-stream');
+        const streamName = streamIdx !== -1 ? args[streamIdx + 1] : undefined;
+        const stream = streamName ? node?.alternateStreams?.[streamName] : undefined;
+        const openStatus = !node || (streamName && stream === undefined) ? 'STATUS_OBJECT_NAME_NOT_FOUND'
+          : node.type === 'dir' ? 'STATUS_FILE_IS_A_DIRECTORY' : 'STATUS_SUCCESS';
+        const recordFileCall = (syscall: string, returnCode: string, explanation: string) => {
+          syscalls.push({
+            id: Math.random().toString(), timestamp: new Date().toLocaleTimeString(), os: 'windows',
+            syscall, subsystem: 'FileSystem', parameters: `Path="${normalized}"`, returnCode,
+            ringLevel: 'Ring 0 (Kernel Mode)', explanation
+          });
+        };
+        recordFileCall('NtOpenFile(Handle, FILE_READ_DATA)', openStatus,
+          'No modelo, a abertura bem-sucedida disponibiliza um handle para leitura.');
 
         if (!node) {
           return { output: `Get-Content : Não é possível localizar o arquivo '${args[0]}'.`, exitCode: 1 };
@@ -754,22 +759,19 @@ Mode                LastWriteTime         Length Name
           return { output: `Get-Content : '${args[0]}' é um diretório e não um arquivo de texto.`, exitCode: 1 };
         }
 
-        // Suporte a Alternate Data Stream via parâmetro -Stream
-        const streamIdx = args.findIndex(a => a.toLowerCase() === '-stream');
-        if (streamIdx !== -1 && args[streamIdx + 1]) {
-          const targetStream = args[streamIdx + 1];
-          if (node.alternateStreams && node.alternateStreams[targetStream]) {
-            return {
-              output: node.alternateStreams[targetStream],
-              exitCode: 0,
-              stateChanges: {
-                flagDiscovered: 'FLAG{WINLINX_NTFS_ADS_STREAM_DISCOVERED_2026}'
-              }
-            };
+        if (streamName) {
+          if (stream === undefined) {
+            return { output: `Get-Content : Fluxo de dados alternativo '${streamName}' não encontrado.`, exitCode: 1 };
           }
-          return { output: `Get-Content : Fluxo de dados alternativo '${targetStream}' não encontrado.`, exitCode: 1 };
+          recordFileCall('NtReadFile(Handle)', 'STATUS_SUCCESS', 'O kernel lê o fluxo de dados alternativo.');
+          return {
+            output: stream,
+            exitCode: 0,
+            stateChanges: { flagDiscovered: 'FLAG{WINLINX_NTFS_ADS_STREAM_DISCOVERED_2026}' }
+          };
         }
 
+        recordFileCall('NtReadFile(Handle)', 'STATUS_SUCCESS', 'A leitura usa o handle obtido na abertura.');
         return { output: node.content || `[Arquivo binário: ${node.name}]`, exitCode: 0 };
       }
 

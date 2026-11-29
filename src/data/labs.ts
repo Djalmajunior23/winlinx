@@ -308,5 +308,86 @@ export const PRACTICAL_LABS: LabDefinition[] = [
         verify: { kind: 'registry-value', key: 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa', name: 'RunAsPPL', valueType: 'REG_DWORD', value: 1 }
       }
     ]
+  },
+  {
+    id: 'lab-execucao-kernel-v1',
+    revision: 1,
+    moduleSlug: 'mod-1-arquitetura',
+    title: 'Lab 06: Da execução ao kernel',
+    difficulty: 'Iniciante',
+    category: 'Processos & Memória',
+    durationMinutes: 25,
+    description: 'Compare os rastros de leitura de arquivos no Linux e no Windows.',
+    realWorldScenario: 'Você recebeu a tarefa de verificar, em dois sistemas, como uma solicitação de leitura chega ao kernel e em que etapa um caminho inexistente interrompe o fluxo.',
+    learningGoals: [
+      'Identificar em qual processo o comando é executado.',
+      'Correlacionar abertura, leitura e código de saída.',
+      'Distinguir o retorno da operação de arquivo do resultado final do comando.'
+    ],
+    mitreTechniques: [],
+    tasks: [
+      {
+        id: 'kernel-linux-read',
+        title: 'Linux · Leitura válida',
+        targetOS: 'linux',
+        instructions: 'Leia o arquivo de aula. No rastro, identifique o programa, o descritor da abertura e o código de saída.',
+        objective: 'Preveja o retorno de openat e compare com o retorno de read.',
+        hint: 'cat /home/aluno/notas_aula.txt',
+        validationCommand: 'cat /home/aluno/notas_aula.txt',
+        traceEvidence: { exitCode: 0, operation: 'openat(', returnCode: 3 },
+        evidence: [
+          { label: 'Programa carregado por execve', expected: 'cat' },
+          { label: 'Descritor devolvido por openat', expected: '3' },
+          { label: 'Código de saída do comando', expected: '0' }
+        ]
+      },
+      {
+        id: 'kernel-linux-missing',
+        title: 'Linux · Arquivo inexistente',
+        targetOS: 'linux',
+        instructions: 'Tente ler o caminho inexistente. Confira a operação e o retorno que interrompem o fluxo antes da leitura.',
+        objective: 'Distinga a falha na abertura de uma falha ao carregar o programa.',
+        hint: 'cat /home/aluno/arquivo-inexistente.txt',
+        validationCommand: 'cat /home/aluno/arquivo-inexistente.txt',
+        requires: ['kernel-linux-read'],
+        traceEvidence: { exitCode: 1, operation: 'openat(', returnCode: 'ENOENT' },
+        evidence: [
+          { label: 'Operação de arquivo que falhou', expected: 'openat' },
+          { label: 'Retorno da operação', expected: 'ENOENT' },
+          { label: 'Código de saída do comando', expected: '1' }
+        ]
+      },
+      {
+        id: 'kernel-windows-read',
+        title: 'Windows · Leitura válida',
+        targetOS: 'windows',
+        instructions: 'Leia o arquivo de instruções. Identifique no rastro o processo que hospeda o cmdlet e o resultado da operação de abertura.',
+        objective: 'Compare a execução no PowerShell e o handle com o cenário Linux.',
+        hint: 'Get-Content C:\\Users\\Aluno\\Desktop\\instrucoes_seguranca.txt',
+        validationCommand: 'Get-Content C:\\Users\\Aluno\\Desktop\\instrucoes_seguranca.txt',
+        traceEvidence: { exitCode: 0, operation: 'NtOpenFile(', returnCode: 'STATUS_SUCCESS' },
+        evidence: [
+          { label: 'Processo que hospeda o cmdlet', expected: 'PowerShell' },
+          { label: 'Retorno de NtOpenFile', expected: 'STATUS_SUCCESS' },
+          { label: 'Código de saída do comando', expected: '0' }
+        ]
+      },
+      {
+        id: 'kernel-windows-missing',
+        title: 'Windows · Arquivo inexistente',
+        targetOS: 'windows',
+        instructions: 'Tente ler o caminho inexistente. Identifique o status retornado antes de qualquer leitura.',
+        objective: 'Compare o NTSTATUS de arquivo inexistente com ENOENT.',
+        hint: 'Get-Content C:\\Users\\Aluno\\Desktop\\arquivo-inexistente.txt',
+        validationCommand: 'Get-Content C:\\Users\\Aluno\\Desktop\\arquivo-inexistente.txt',
+        requires: ['kernel-windows-read'],
+        traceEvidence: { exitCode: 1, operation: 'NtOpenFile(', returnCode: 'STATUS_OBJECT_NAME_NOT_FOUND' },
+        evidence: [
+          { label: 'Operação de arquivo que falhou', expected: 'NtOpenFile' },
+          { label: 'Retorno da operação', expected: 'STATUS_OBJECT_NAME_NOT_FOUND' },
+          { label: 'Código de saída do comando', expected: '1' }
+        ]
+      }
+    ]
   }
 ];

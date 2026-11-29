@@ -49,7 +49,7 @@ export function LabRunnerView({
     setArchiveStatus({ attemptId, status: 'saving' });
     try {
       await saveAttempt({ attemptId, title: currentLab.publication ? `${currentLab.title} · v${currentLab.publication.version}` : currentLab.title, finishedAt: new Date().toISOString(),
-        report: structuredClone(buildAttemptReport(currentLab.id, session, currentLab.publication)) });
+        report: structuredClone(buildAttemptReport(currentLab, session)) });
       setArchiveStatus({ attemptId, status: 'saved' });
     } catch {
       setArchiveStatus({ attemptId, status: 'error' });
@@ -180,7 +180,7 @@ export function LabRunnerView({
               </div>
 
               <h2 className="text-lg font-bold text-slate-100">
-                {currentLab.title}{currentLab.publication && ` · versão ${currentLab.publication.version}`}
+                {currentLab.title}{currentLab.revision && ` · revisão ${currentLab.revision}`}{currentLab.publication && ` · versão ${currentLab.publication.version}`}
               </h2>
               <p className="text-xs text-slate-300">
                 {currentLab.description}
@@ -229,7 +229,7 @@ export function LabRunnerView({
               </div>
 
               <p className="text-xs text-slate-400">Histórico: {currentLab.tasks.filter(task => completedTasks.has(task.id)).length}/{currentLab.tasks.length} · Tentativa atual: {labCompletedTasks}/{currentLab.tasks.length}</p>
-              <button type="button" className="text-xs text-cyan-300" onClick={() => downloadAttemptReport(buildAttemptReport(currentLab.id, session, currentLab.publication))}>Exportar evidências da tentativa</button>
+              <button type="button" className="text-xs text-cyan-300" onClick={() => downloadAttemptReport(buildAttemptReport(currentLab, session))}>Exportar evidências da tentativa</button>
               <div className="flex flex-wrap gap-3 text-xs text-cyan-300">
                 <button type="button" onClick={() => onOpenTool('firewall')}>Firewall da sessão</button>
                 <button type="button" onClick={() => onOpenTool('security-audit')}>Auditoria da sessão</button>
@@ -240,6 +240,25 @@ export function LabRunnerView({
                   <p role="alert">{storageNotice}</p>
                   {onRetrySave && <button type="button" onClick={onRetrySave} className="underline">Tentar salvar novamente</button>}
                 </div>
+              )}
+              {currentLab.tasks.some(task => task.traceEvidence) && (
+                <section className="space-y-2 rounded border border-slate-800 p-3 text-xs">
+                  <h4 className="font-semibold text-slate-200">Rastros de execução desta tentativa</h4>
+                  <p className="text-slate-400">Compare a operação de arquivo com o código de saída do comando.</p>
+                  {session.logs.filter(log => log.executionTrace?.length).slice(-8).reverse().map(log => (
+                    <details key={log.id} className="space-y-2 border-t border-slate-800 pt-2">
+                      <summary className="cursor-pointer break-all text-cyan-300">{log.os} · {log.commandLine} · saída {log.commandExitCode}</summary>
+                      <ol className="list-decimal space-y-2 pl-5">
+                        {log.executionTrace?.map(trace => (
+                          <li key={trace.id} className="break-all">
+                            <code>{trace.syscall}</code> · <code>{trace.returnCode}</code>
+                            <p className="text-slate-400">{trace.ringLevel} · {trace.explanation}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  ))}
+                </section>
               )}
               <p role="status" className="text-xs text-slate-300">{feedback}</p>
               {currentLab.tasks.map((task) => {

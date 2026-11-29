@@ -420,6 +420,50 @@ try {
   await text('Tentativa atual: 0/1');
   await terminal('whoami');
   await text('Tentativa atual: 1/1');
+  await click('Lab 06');
+  await text('Da execução ao kernel · revisão 1');
+  await terminal('cat /home/aluno/notas_aula.txt');
+  await text('Rastros de execução desta tentativa');
+  await tagForms();
+  await submit(0, ['cat', '9', '0']);
+  await text('Revise a evidência para: Descritor');
+  await submit(0, ['cat', '3', '0']);
+  await text('Tentativa atual: 1/4');
+  await terminal('cat /home/aluno/arquivo-inexistente.txt');
+  await tagForms();
+  await submit(0, ['openat', 'ENOENT', '1']);
+  await text('Tentativa atual: 2/4');
+
+  await reload();
+  await text('Tentativa atual: 2/4');
+  await text('linux · cat /home/aluno/arquivo-inexistente.txt · saída 1');
+  await click('Windows Host (PowerShell)');
+  await terminal('Get-Content C:\\Users\\Aluno\\Desktop\\instrucoes_seguranca.txt', 'Windows');
+  await tagForms();
+  await submit(0, ['PowerShell', 'STATUS_SUCCESS', '0']);
+  await text('Tentativa atual: 3/4');
+  await terminal('Get-Content C:\\Users\\Aluno\\Desktop\\arquivo-inexistente.txt', 'Windows');
+  await tagForms();
+  await submit(0, ['NtOpenFile', 'STATUS_OBJECT_NAME_NOT_FOUND', '1']);
+  await text('Tentativa atual: 4/4');
+
+  await evaluate(`(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      window.kernelExport = blob.text().then(JSON.parse);
+      return create(blob);
+    };
+  })()`);
+  await click('Exportar evidências da tentativa');
+  const kernelReport = (await send('Runtime.evaluate', {
+    expression: 'window.kernelExport', awaitPromise: true, returnByValue: true
+  })).result.value;
+  assert.equal(kernelReport.labRevision, 1);
+  assert.equal(kernelReport.completedTasks.length, 4);
+  assert.equal(kernelReport.logs.filter(log => log.executionTrace?.length).length, 4);
+  await click('Reiniciar máquinas');
+  await text('Histórico: 4/4 · Tentativa atual: 0/4');
+  assert.equal(await evaluate(`document.body.innerText.includes('linux · cat /home/aluno/arquivo-inexistente.txt · saída 1')`), false);
   assert.deepEqual(errors, []);
   console.log('Lab 02: evidência, rejeição, contenção, isolamento, retomada e reset verificados.');
 } finally {

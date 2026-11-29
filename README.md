@@ -342,3 +342,10 @@ revisões anteriores. Ao escolher uma versão no catálogo, o WinLinx retoma
 sua tentativa naquela aba ou cria uma específica para a revisão escolhida.
 O dossiê informa o projeto, a versão e a data de publicação. A biblioteca
 fica no IndexedDB do navegador, junto ao armazenamento do site.
+
+### Da execução ao kernel
+
+O Lab 06 compara uma leitura bem-sucedida e uma falha no Linux e no
+Windows. Cada tentativa reúne os rastros do processo, da abertura e da
+leitura. O dossiê exportado identifica a revisão do laboratório.
+Consulte a [matriz de homologação](docs/homologacao-lab-06.md).

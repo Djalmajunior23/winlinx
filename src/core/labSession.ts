@@ -21,7 +21,8 @@ export function createLabSession() {
 export type LabSession = ReturnType<typeof createLabSession>;
 
 export function matchesLabObservation(task: LabTask, os: OSType, command: string, result: CommandResult) {
-  if (result.exitCode !== 0 || (task.targetOS !== 'both' && task.targetOS !== os)) return false;
+  const criterion = task.traceEvidence;
+  if (result.exitCode !== (criterion?.exitCode ?? 0) || (task.targetOS !== 'both' && task.targetOS !== os)) return false;
   if (task.validateWithEngineFlag) {
     return Boolean(task.flagReward && result.stateChanges?.flagDiscovered === task.flagReward);
   }
@@ -34,7 +35,10 @@ export function matchesLabObservation(task: LabTask, os: OSType, command: string
     if (!candidate) return false;
     const expected = normalize(candidate);
     return entered === expected;
-  }) && (!task.expectedOutputSubstring || result.output.includes(task.expectedOutputSubstring));
+  }) && (!task.expectedOutputSubstring || result.output.includes(task.expectedOutputSubstring))
+    && (!criterion || result.syscalls?.some(trace =>
+      trace.syscall.startsWith(criterion.operation) && trace.returnCode === criterion.returnCode
+    )) === true;
 }
 
 export function incorrectEvidence(task: LabTask, answers: string[]) {
@@ -47,16 +51,19 @@ export function recordAttemptLogs(labId: string, session: LabSession, logs: Fore
   session.logs.push(...logs.map(log => ({ ...log, labId, attemptId: session.id })));
 }
 
-export function executeLabCommand(labId: string, session: LabSession, os: OSType, command: string) {
+export function executeLabCommand(labId: string, session: LabSession, os: OSType, command: string, captureTrace = false) {
   const result = session[os].execute(command);
   if (result.forensicLogs) recordAttemptLogs(labId, session,
-    result.forensicLogs.map(log => ({ ...log, commandExitCode: result.exitCode })));
+    result.forensicLogs.map((log, index) => ({
+      ...log, commandExitCode: result.exitCode,
+      executionTrace: captureTrace && index === 0 && result.syscalls?.length ? result.syscalls : undefined
+    })));
   return result;
 }
 
-export function buildAttemptReport(labId: string, session: LabSession, publication?: LabDefinition['publication']) {
+export function buildAttemptReport(lab: LabDefinition, session: LabSession) {
   return {
-    version: 1, labId, publication, attemptId: session.id, startedAt: session.startedAt,
+    version: 1, labId: lab.id, labRevision: lab.revision ?? lab.publication?.version, publication: lab.publication, attemptId: session.id, startedAt: session.startedAt,
     completedTasks: [...session.completed], submittedEvidence: Object.fromEntries(session.answers),
     logs: session.logs
   };

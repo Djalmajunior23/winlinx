@@ -479,6 +479,15 @@ export class LinuxSimulatorEngine {
     const cmd = tokens[0];
     const args = tokens.slice(1);
 
+    if (cmd === 'cat') {
+      syscalls.push({
+        id: Math.random().toString(), timestamp: new Date().toLocaleTimeString(), os: 'linux',
+        syscall: 'Bash · inicia processo filho', subsystem: 'Process', parameters: 'programa=cat',
+        returnCode: 0, ringLevel: 'Ring 3 (User Mode)',
+        explanation: 'Neste cenário interativo, o shell é o processo pai e o filho carrega cat.'
+      });
+    }
+
     syscalls.push({
       id: Math.random().toString(),
       timestamp: new Date().toLocaleTimeString(),
@@ -1093,28 +1102,27 @@ flags           : fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov 
         }
 
         const node = this.getNodeByPath(resolved);
+        const denied = node?.name === 'shadow' && this.currentUser !== 'root';
+        const openCode = !node ? 'ENOENT' : denied ? 'EACCES' : 3;
+        const recordFileCall = (syscall: string, returnCode: SyscallTrace['returnCode'], explanation: string) => {
+          syscalls.push({
+            id: Math.random().toString(), timestamp: new Date().toLocaleTimeString(), os: 'linux',
+            syscall, subsystem: 'FileSystem', parameters: `Path="${resolved}"`, returnCode,
+            ringLevel: 'Ring 0 (Kernel Mode)', explanation
+          });
+        };
 
-        syscalls.push({
-          id: Math.random().toString(),
-          timestamp: new Date().toLocaleTimeString(),
-          os: 'linux',
-          syscall: `openat(AT_FDCWD, "${resolved}", O_RDONLY)`,
-          subsystem: 'FileSystem',
-          parameters: `flags=O_RDONLY`,
-          returnCode: 3,
-          ringLevel: 'Ring 0 (Kernel Mode)',
-          explanation: 'O Kernel valida as permissões DAC (Discretionary Access Control) do processo para o arquivo e retorna o descritor de arquivo (fd=3).'
-        });
-
-        if (!node) {
-          return { output: `cat: ${args[0]}: Arquivo ou diretório não encontrado`, exitCode: 1 };
-        }
+        recordFileCall(`openat(AT_FDCWD, "${resolved}", O_RDONLY)`, openCode,
+          'O kernel resolve o caminho e verifica o acesso. Em caso de sucesso, retorna um descritor.');
+        if (!node) return { output: `cat: ${args[0]}: Arquivo ou diretório não encontrado`, exitCode: 1 };
+        if (denied) return { output: 'cat: /etc/shadow: Permissão negada (somente root/shadow)', exitCode: 1 };
         if (node.type === 'dir') {
+          recordFileCall('read(fd=3)', 'EISDIR', 'O descritor aponta para um diretório.');
           return { output: `cat: ${args[0]}: É um diretório`, exitCode: 1 };
         }
-        if (node.name === 'shadow' && this.currentUser !== 'root') {
-          return { output: `cat: /etc/shadow: Permissão negada (somente root/shadow)`, exitCode: 1 };
-        }
+
+        const bytes = new TextEncoder().encode(node.content ?? '').length;
+        recordFileCall('read(fd=3)', bytes, 'A leitura retorna a quantidade de bytes lidos neste modelo.');
         return { output: node.content || `[Conteúdo binário ou vazio: ${node.name}]`, exitCode: 0 };
       }
 
