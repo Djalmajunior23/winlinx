@@ -1,52 +1,57 @@
 import { createLabWorkspaceStore } from './core/labPersistence';
 import { createLabSession, executeLabCommand, recordAttemptLogs, type LabSession } from './core/labSession';
 import type { LabDefinition } from './types/simulator';
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Navbar, ActiveTab } from './components/Navbar';
 import { DashboardView } from './components/DashboardView';
+import { CertificateModal } from './components/CertificateModal';
+import { CommandPalette } from './components/CommandPalette';
+import { SOCReportModal } from './components/SOCReportModal';
+
+// Code Splitting dos Módulos Especializados para Alta Performance
+const CurriculumView = lazy(() => import('./components/CurriculumView').then(m => ({ default: m.CurriculumView })));
+const LabRunnerView = lazy(() => import('./components/LabRunnerView').then(m => ({ default: m.LabRunnerView })));
+const CommandComparator = lazy(() => import('./components/CommandComparator').then(m => ({ default: m.CommandComparator })));
+const DualTerminalPlayground = lazy(() => import('./components/DualTerminalPlayground').then(m => ({ default: m.DualTerminalPlayground })));
+const SyscallTracerView = lazy(() => import('./components/SyscallTracerView').then(m => ({ default: m.SyscallTracerView })));
+const EDRTelemetryView = lazy(() => import('./components/EDRTelemetryView').then(m => ({ default: m.EDRTelemetryView })));
+const ProcessArchitectureExplorer = lazy(() => import('./components/ProcessArchitectureExplorer').then(m => ({ default: m.ProcessArchitectureExplorer })));
+const OSResourceAnatomyView = lazy(() => import('./components/OSResourceAnatomyView').then(m => ({ default: m.OSResourceAnatomyView })));
+const VirtualMemoryInspector = lazy(() => import('./components/VirtualMemoryInspector').then(m => ({ default: m.VirtualMemoryInspector })));
+const RegistryViewer = lazy(() => import('./components/RegistryViewer').then(m => ({ default: m.RegistryViewer })));
+const HostFirewallSimulator = lazy(() => import('./components/HostFirewallSimulator').then(m => ({ default: m.HostFirewallSimulator })));
+const KernelArchitectureView = lazy(() => import('./components/KernelArchitectureView').then(m => ({ default: m.KernelArchitectureView })));
+const ForensicLogsViewer = lazy(() => import('./components/ForensicLogsViewer').then(m => ({ default: m.ForensicLogsViewer })));
+const FileSystemPermissionsExplorer = lazy(() => import('./components/FileSystemPermissionsExplorer').then(m => ({ default: m.FileSystemPermissionsExplorer })));
+const SecurityAuditView = lazy(() => import('./components/SecurityAuditView').then(m => ({ default: m.SecurityAuditView })));
+const IPCArchitectureView = lazy(() => import('./components/IPCArchitectureView').then(m => ({ default: m.IPCArchitectureView })));
+const KernelDriversView = lazy(() => import('./components/KernelDriversView').then(m => ({ default: m.KernelDriversView })));
+const ThreatInjectorView = lazy(() => import('./components/ThreatInjectorView').then(m => ({ default: m.ThreatInjectorView })));
+const CustomLabBuilderView = lazy(() => import('./components/CustomLabBuilderView').then(m => ({ default: m.CustomLabBuilderView })));
+const MalwareSandboxView = lazy(() => import('./components/MalwareSandboxView').then(m => ({ default: m.MalwareSandboxView })));
+const BinaryReverseEngineeringView = lazy(() => import('./components/BinaryReverseEngineeringView').then(m => ({ default: m.BinaryReverseEngineeringView })));
+const NetworkTopologyPivotView = lazy(() => import('./components/NetworkTopologyPivotView').then(m => ({ default: m.NetworkTopologyPivotView })));
+const AdversaryEmulationView = lazy(() => import('./components/AdversaryEmulationView').then(m => ({ default: m.AdversaryEmulationView })));
+const SOARPlaybookView = lazy(() => import('./components/SOARPlaybookView').then(m => ({ default: m.SOARPlaybookView })));
+const MemoryForensicsView = lazy(() => import('./components/MemoryForensicsView').then(m => ({ default: m.MemoryForensicsView })));
+const YaraSigmaStudioView = lazy(() => import('./components/YaraSigmaStudioView').then(m => ({ default: m.YaraSigmaStudioView })));
+const CloudContainerSecurityView = lazy(() => import('./components/CloudContainerSecurityView').then(m => ({ default: m.CloudContainerSecurityView })));
+const EDREvasionSyscallsView = lazy(() => import('./components/EDREvasionSyscallsView').then(m => ({ default: m.EDREvasionSyscallsView })));
+const CredentialCrackingView = lazy(() => import('./components/CredentialCrackingView').then(m => ({ default: m.CredentialCrackingView })));
+const ThreatIntelMISPView = lazy(() => import('./components/ThreatIntelMISPView').then(m => ({ default: m.ThreatIntelMISPView })));
+const ICSOTSecurityView = lazy(() => import('./components/ICSOTSecurityView').then(m => ({ default: m.ICSOTSecurityView })));
+const EBPFKernelTracerView = lazy(() => import('./components/eBPFKernelTracerView').then(m => ({ default: m.EBPFKernelTracerView })));
+const ETWThreatIntelView = lazy(() => import('./components/ETWThreatIntelView').then(m => ({ default: m.ETWThreatIntelView })));
+const ContainerRuntimeSecurityView = lazy(() => import('./components/ContainerRuntimeSecurityView').then(m => ({ default: m.ContainerRuntimeSecurityView })));
+const HoneypotDeceptionView = lazy(() => import('./components/HoneypotDeceptionView').then(m => ({ default: m.HoneypotDeceptionView })));
+const HypervisorVBSView = lazy(() => import('./components/HypervisorVBSView').then(m => ({ default: m.HypervisorVBSView })));
+const ZeroTrustKernelGuardView = lazy(() => import('./components/ZeroTrustKernelGuardView').then(m => ({ default: m.ZeroTrustKernelGuardView })));
+const ConfidentialComputingView = lazy(() => import('./components/ConfidentialComputingView').then(m => ({ default: m.ConfidentialComputingView })));
+const ZeroTrustMicroSegmentationView = lazy(() => import('./components/ZeroTrustMicroSegmentationView').then(m => ({ default: m.ZeroTrustMicroSegmentationView })));
 import { PRACTICAL_LABS } from './data/labs';
 import { SyscallTrace, EDRAlert, ForensicLogRecord, OperationalPosture, OSType } from './types/simulator';
 import { WinLinxEventBridge } from './core/eventBridge';
 import { Shield, ExternalLink, Terminal, Flame, BookOpen } from 'lucide-react';
-
-const CurriculumView = lazy(() => import('./components/CurriculumView').then(module => ({ default: module.CurriculumView })));
-const LabRunnerView = lazy(() => import('./components/LabRunnerView').then(module => ({ default: module.LabRunnerView })));
-const CommandComparator = lazy(() => import('./components/CommandComparator').then(module => ({ default: module.CommandComparator })));
-const DualTerminalPlayground = lazy(() => import('./components/DualTerminalPlayground').then(module => ({ default: module.DualTerminalPlayground })));
-const SyscallTracerView = lazy(() => import('./components/SyscallTracerView').then(module => ({ default: module.SyscallTracerView })));
-const EDRTelemetryView = lazy(() => import('./components/EDRTelemetryView').then(module => ({ default: module.EDRTelemetryView })));
-const ProcessArchitectureExplorer = lazy(() => import('./components/ProcessArchitectureExplorer').then(module => ({ default: module.ProcessArchitectureExplorer })));
-const OSResourceAnatomyView = lazy(() => import('./components/OSResourceAnatomyView').then(module => ({ default: module.OSResourceAnatomyView })));
-const VirtualMemoryInspector = lazy(() => import('./components/VirtualMemoryInspector').then(module => ({ default: module.VirtualMemoryInspector })));
-const RegistryViewer = lazy(() => import('./components/RegistryViewer').then(module => ({ default: module.RegistryViewer })));
-const HostFirewallSimulator = lazy(() => import('./components/HostFirewallSimulator').then(module => ({ default: module.HostFirewallSimulator })));
-const KernelArchitectureView = lazy(() => import('./components/KernelArchitectureView').then(module => ({ default: module.KernelArchitectureView })));
-const ForensicLogsViewer = lazy(() => import('./components/ForensicLogsViewer').then(module => ({ default: module.ForensicLogsViewer })));
-const FileSystemPermissionsExplorer = lazy(() => import('./components/FileSystemPermissionsExplorer').then(module => ({ default: module.FileSystemPermissionsExplorer })));
-const SecurityAuditView = lazy(() => import('./components/SecurityAuditView').then(module => ({ default: module.SecurityAuditView })));
-const CertificateModal = lazy(() => import('./components/CertificateModal').then(module => ({ default: module.CertificateModal })));
-const IPCArchitectureView = lazy(() => import('./components/IPCArchitectureView').then(module => ({ default: module.IPCArchitectureView })));
-const KernelDriversView = lazy(() => import('./components/KernelDriversView').then(module => ({ default: module.KernelDriversView })));
-const ThreatInjectorView = lazy(() => import('./components/ThreatInjectorView').then(module => ({ default: module.ThreatInjectorView })));
-const CustomLabBuilderView = lazy(() => import('./components/CustomLabBuilderView').then(module => ({ default: module.CustomLabBuilderView })));
-const MalwareSandboxView = lazy(() => import('./components/MalwareSandboxView').then(module => ({ default: module.MalwareSandboxView })));
-const BinaryReverseEngineeringView = lazy(() => import('./components/BinaryReverseEngineeringView').then(module => ({ default: module.BinaryReverseEngineeringView })));
-const NetworkTopologyPivotView = lazy(() => import('./components/NetworkTopologyPivotView').then(module => ({ default: module.NetworkTopologyPivotView })));
-const AdversaryEmulationView = lazy(() => import('./components/AdversaryEmulationView').then(module => ({ default: module.AdversaryEmulationView })));
-const SOARPlaybookView = lazy(() => import('./components/SOARPlaybookView').then(module => ({ default: module.SOARPlaybookView })));
-const MemoryForensicsView = lazy(() => import('./components/MemoryForensicsView').then(module => ({ default: module.MemoryForensicsView })));
-const YaraSigmaStudioView = lazy(() => import('./components/YaraSigmaStudioView').then(module => ({ default: module.YaraSigmaStudioView })));
-const CloudContainerSecurityView = lazy(() => import('./components/CloudContainerSecurityView').then(module => ({ default: module.CloudContainerSecurityView })));
-const EDREvasionSyscallsView = lazy(() => import('./components/EDREvasionSyscallsView').then(module => ({ default: module.EDREvasionSyscallsView })));
-const CredentialCrackingView = lazy(() => import('./components/CredentialCrackingView').then(module => ({ default: module.CredentialCrackingView })));
-const ThreatIntelMISPView = lazy(() => import('./components/ThreatIntelMISPView').then(module => ({ default: module.ThreatIntelMISPView })));
-const ICSOTSecurityView = lazy(() => import('./components/ICSOTSecurityView').then(module => ({ default: module.ICSOTSecurityView })));
-const EBPFKernelTracerView = lazy(() => import('./components/eBPFKernelTracerView').then(module => ({ default: module.EBPFKernelTracerView })));
-const ETWThreatIntelView = lazy(() => import('./components/ETWThreatIntelView').then(module => ({ default: module.ETWThreatIntelView })));
-const ContainerRuntimeSecurityView = lazy(() => import('./components/ContainerRuntimeSecurityView').then(module => ({ default: module.ContainerRuntimeSecurityView })));
-const HoneypotDeceptionView = lazy(() => import('./components/HoneypotDeceptionView').then(module => ({ default: module.HoneypotDeceptionView })));
-const HypervisorVBSView = lazy(() => import('./components/HypervisorVBSView').then(module => ({ default: module.HypervisorVBSView })));
-const ZeroTrustKernelGuardView = lazy(() => import('./components/ZeroTrustKernelGuardView').then(module => ({ default: module.ZeroTrustKernelGuardView })));
 
 export function App() {
   const [{ workspaceStore, initialWorkspace }] = useState(() => {
@@ -59,6 +64,8 @@ export function App() {
   const [activeLabId, setActiveLabId] = useState(initialWorkspace.activeLabId);
   const [keepBuilder, setKeepBuilder] = useState(false);
   const [isCertificateOpen, setIsCertificateOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isSOCReportOpen, setIsSOCReportOpen] = useState(false);
   const [sessions, setSessions] = useState<Record<string, LabSession>>(initialWorkspace.sessions);
   const [customLabs, setCustomLabs] = useState<LabDefinition[]>(initialWorkspace.customLabs);
   const [sessionRevision, setSessionRevision] = useState(0);
@@ -245,11 +252,18 @@ export function App() {
         activeAlertsCount={edrAlerts.length}
         posture={posture}
         onTogglePosture={() => setPosture(p => p === 'blue-team' ? 'red-team' : 'blue-team')}
+        onOpenSearch={() => setIsCommandPaletteOpen(true)}
+        onOpenReport={() => setIsSOCReportOpen(true)}
       />
 
-      {/* Conteúdo Principal */}
-      <Suspense fallback={<p role="status" className="flex-1 p-8 text-sm text-slate-400">Carregando módulo…</p>}>
+      {/* Conteúdo Principal com Suspense para Code-Splitting */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Suspense fallback={
+          <div className="flex flex-col items-center justify-center py-24 space-y-4">
+            <div className="w-10 h-10 border-4 border-cyan-500/20 border-t-cyan-400 rounded-full animate-spin" />
+            <p className="text-xs text-slate-400 font-mono">Carregando módulo do Cyber Range...</p>
+          </div>
+        }>
         {activeTab === 'dashboard' && (
           <DashboardView
             setActiveTab={setActiveTab}
@@ -442,6 +456,20 @@ export function App() {
           />
         )}
 
+        {activeTab === 'confidential-computing' && (
+          <ConfidentialComputingView
+            onCaptureFlag={handleCaptureFlag}
+            onRecordForensicLogs={handleRecordForensicLogs}
+          />
+        )}
+
+        {activeTab === 'micro-segmentation' && (
+          <ZeroTrustMicroSegmentationView
+            onCaptureFlag={handleCaptureFlag}
+            onRecordForensicLogs={handleRecordForensicLogs}
+          />
+        )}
+
         {activeTab === 'threat-injector' && (
           <ThreatInjectorView onExecuteRemediation={handleExecuteRemediation} />
         )}
@@ -511,9 +539,27 @@ export function App() {
             onClearAlerts={() => setEdrAlerts([])}
           />
         )}
+        </Suspense>
       </main>
-      </Suspense>
 
+      {/* Command Palette (Ctrl + K) */}
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onSelectTab={setActiveTab}
+      />
+
+      {/* Relatório & Dossiê Forense SOC */}
+      <SOCReportModal
+        isOpen={isSOCReportOpen}
+        onClose={() => setIsSOCReportOpen(false)}
+        completedTasks={completedTasks}
+        flagsFound={flagsFound}
+        edrAlerts={edrAlerts}
+        forensicLogs={forensicLogs}
+      />
+
+      {/* Modal de Certificado */}
       {isCertificateOpen && (
         <Suspense fallback={null}>
           <CertificateModal

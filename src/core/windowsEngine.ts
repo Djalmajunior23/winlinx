@@ -1467,6 +1467,38 @@ FLAG{WINLINX_HYPERVISOR_VBS_CREDENTIAL_GUARD_SECURED_2026}`,
         };
       }
 
+      case 'get-spiffeidentity':
+      case 'spiffe': {
+        return {
+          output: `=== [Windows SPIFFE / SPIRE Workload Attestor] ===
+SPIFFE ID          : spiffe://corp.local/ns/prod/sa/windows-hsm-service
+Status             : SVID Valid & mTLS Tunnel Enforced
+Attestation Mode   : TPM 2.0 Endorsement Key + VBS Isolated LSA Trustlet
+FLAG{WINLINX_WINDOWS_SPIFFE_IDENTITY_ATTESTED_2026}`,
+          exitCode: 0,
+          stateChanges: {
+            flagDiscovered: 'FLAG{WINLINX_WINDOWS_SPIFFE_IDENTITY_ATTESTED_2026}'
+          }
+        };
+      }
+
+      case 'get-envaluestatus':
+      case 'get-enclavestatus':
+      case 'enclave': {
+        return {
+          output: `=== [Windows Virtual Secure Mode - VSM Secure Enclave] ===
+EnclaveType        : VBS-Based Trustlet (Virtual Trust Level 1)
+State              : Running
+CodeIntegrityPolicy: HVCI Enforced (Hypervisor-Protected Code Integrity)
+IsolatedSecrets    : LsaIso.exe (Master Keys Sealed into Hardware TPM)
+FLAG{WINLINX_WINDOWS_ENCLAVE_VSM_PROTECTED_2026}`,
+          exitCode: 0,
+          stateChanges: {
+            flagDiscovered: 'FLAG{WINLINX_WINDOWS_ENCLAVE_VSM_PROTECTED_2026}'
+          }
+        };
+      }
+
       case 'logman': {
         return {
           output: `=== [Event Tracing for Windows - ETW-Ti Controller] ===

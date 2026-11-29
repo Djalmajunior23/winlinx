@@ -329,6 +329,24 @@ const CAPABILITIES_CATALOG: CapabilityCard[] = [
     badge: 'LINUX IMA / ZERO TRUST',
     icon: ShieldCheck,
     accentColor: 'from-emerald-500/20 to-emerald-950/40 text-emerald-400 border-emerald-500/30'
+  },
+  {
+    id: 'confidential-computing',
+    title: 'Confidential Computing & Secure Enclaves',
+    category: 'Arquitetura de SO',
+    description: 'Isolamento de memória em Ring -1 com Intel SGX / AMD SEV, medições MRENCLAVE e proteção contra DMA.',
+    badge: 'INTEL SGX / AMD SEV',
+    icon: Cpu,
+    accentColor: 'from-indigo-500/20 to-indigo-950/40 text-indigo-400 border-indigo-500/30'
+  },
+  {
+    id: 'micro-segmentation',
+    title: 'Micro-Segmentação Zero Trust & SPIFFE',
+    category: 'Cloud & Sistemas Especiais',
+    description: 'Substituição de firewalls por identidade SPIFFE X.509 com Cilium eBPF bloqueando movimentação lateral.',
+    badge: 'SPIFFE / CILIUM eBPF',
+    icon: Network,
+    accentColor: 'from-purple-500/20 to-purple-950/40 text-purple-400 border-purple-500/30'
   }
 ];
 

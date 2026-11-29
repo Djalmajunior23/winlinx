@@ -211,6 +211,23 @@
   - Implantação de tokens falsos (`HoneyToken AWS`, planilhas canário com macros de webhook e serviços isca `Cowrie SSH`).
   - Disparo de alertas imediatos de intrusão com zero falsos-positivos ao primeiro toque não autorizado (`FLAG{WINLINX_DECEPTION_HONEYTOKEN_TRIGGERED_2026}`).
 
+### 30. Hypervisor Virtualization-Based Security (VBS) & Credential Guard (NT)
+- **Separação de Mundos Virtuais (VTL 0 vs VTL 1):**
+  - Isolamento de chaves mestras e credenciais LSA no microkernel seguro via Hyper-V (`LsaIso.exe`), blindando o sistema contra ataques de Ring 0 (`FLAG{WINLINX_HYPERVISOR_VBS_CREDENTIAL_GUARD_SECURED_2026}`).
+
+### 31. Linux Integrity Measurement Architecture (IMA/EVM) & dm-verity
+- **Zero Trust na Inicialização e Execução:**
+  - Validação contínua do Merkle Hash Tree do sistema de arquivos e atestação remota de PCRs do TPM 2.0 antes da transição Ring 3 -> Ring 0 (`FLAG{WINLINX_LINUX_IMA_DMVERITY_INTEGRITY_VERIFIED_2026}`).
+
+### 32. Confidential Computing & Secure Enclaves (Intel SGX / AMD SEV)
+- **Proteção Ring -1 / Hardware TEE:**
+  - Alocação de memória criptografada em hardware (EPC) contra leitura física direta por barramento DMA via PCIe e rootkits de Kernel.
+  - Atestação remota via DCAP/IAS com validação de `MRENCLAVE` e `MRSIGNER` (`FLAG{WINLINX_CONFIDENTIAL_COMPUTING_SGX_ATTESTED_2026}`).
+
+### 33. Micro-Segmentação Zero Trust & Identidade Criptográfica (SPIFFE/Cilium)
+- **Bloqueio de Movimentação Lateral L7:**
+  - Substituição de regras de firewall baseadas em IP volátil por identidades X.509 SVID com túnel mTLS automático via Cilium eBPF (`FLAG{WINLINX_ZEROTRUST_MICROSEGMENTATION_CILIUM_2026}`).
+
 ---
 
 ## 💻 Comandos e Testes Automatizados
@@ -236,7 +253,9 @@ npm test
 ✔ WinLinx Fase 4: Forense de Memória (Volatility), YARA Hunting e Cloud/Docker Breakout (1.0ms)
 ✔ WinLinx Fase 5: Quebra de Credenciais (Hashcat), Firmware Forensics (Binwalk) e SCADA OT (Modbus) (0.8ms)
 ✔ WinLinx Fase 6: Observabilidade & Defesa de Kernel (eBPF, Falco, ETW-Ti e CanaryTokens) (0.3ms)
-ℹ tests 16, pass 16, fail 0
+✔ WinLinx Fase 7: Hypervisor VBS, Credential Guard e Zero Trust IMA/EVM (0.4ms)
+✔ WinLinx Fase 8: Confidential Computing (Intel SGX/AMD SEV) e Zero Trust Micro-Segmentation (Cilium) (0.3ms)
+ℹ tests 18, pass 18, fail 0
 ```
 ```
 

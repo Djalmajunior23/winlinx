@@ -406,6 +406,55 @@ test('WinLinx Fase 6: Observabilidade & Defesa de Kernel (eBPF, Falco, ETW-Ti e 
   assert.ok(canaryRes.stateChanges?.flagDiscovered?.includes('FLAG{WINLINX_WINDOWS_CANARY_TOKEN_ARMED_2026}'));
 });
 
+test('WinLinx Fase 7: Hypervisor VBS, Credential Guard e Zero Trust IMA/EVM', () => {
+  const linuxEngine = new LinuxSimulatorEngine(createInitialLinuxFS());
+  const windowsEngine = new WindowsSimulatorEngine(createInitialWindowsFS());
+
+  // Linux IMA / EVM
+  const imaRes = linuxEngine.execute('evmctl ima_verify /usr/bin/sudo');
+  assert.strictEqual(imaRes.exitCode, 0);
+  assert.ok(imaRes.output.includes('Zero Drift detected'));
+  assert.ok(imaRes.stateChanges?.flagDiscovered?.includes('FLAG{WINLINX_LINUX_IMA_DMVERITY_INTEGRITY_VERIFIED_2026}'));
+
+  // Windows Device Guard / VBS
+  const vbsRes = windowsEngine.execute('Get-CimInstance -ClassName Win32_DeviceGuard');
+  assert.strictEqual(vbsRes.exitCode, 0);
+  assert.ok(vbsRes.output.includes('VirtualizationBasedSecurityStatus : 2'));
+  assert.ok(vbsRes.output.includes('Credential Guard'));
+  assert.ok(vbsRes.stateChanges?.flagDiscovered?.includes('FLAG{WINLINX_HYPERVISOR_VBS_CREDENTIAL_GUARD_SECURED_2026}'));
+});
+
+test('WinLinx Fase 8: Confidential Computing (Intel SGX/AMD SEV) e Zero Trust Micro-Segmentation (Cilium)', () => {
+  const linuxEngine = new LinuxSimulatorEngine(createInitialLinuxFS());
+  const windowsEngine = new WindowsSimulatorEngine(createInitialWindowsFS());
+
+  // Linux SGX Enclave Attestation
+  const sgxRes = linuxEngine.execute('sgx-detect');
+  assert.strictEqual(sgxRes.exitCode, 0);
+  assert.ok(sgxRes.output.includes('Hardware TEE Status: ENABLED'));
+  assert.ok(sgxRes.output.includes('MRENCLAVE'));
+  assert.ok(sgxRes.stateChanges?.flagDiscovered?.includes('FLAG{WINLINX_LINUX_SGX_ENCLAVE_ATTESTED_2026}'));
+
+  // Linux Cilium Microsegmentation
+  const ciliumRes = linuxEngine.execute('cilium status');
+  assert.strictEqual(ciliumRes.exitCode, 0);
+  assert.ok(ciliumRes.output.includes('Micro-Segmentation Status: ENFORCING'));
+  assert.ok(ciliumRes.output.includes('spiffe://corp.local'));
+  assert.ok(ciliumRes.stateChanges?.flagDiscovered?.includes('FLAG{WINLINX_LINUX_CILIUM_MICROSEGMENTATION_ENFORCED_2026}'));
+
+  // Windows SPIFFE Identity
+  const spiffeRes = windowsEngine.execute('Get-SpiffeIdentity');
+  assert.strictEqual(spiffeRes.exitCode, 0);
+  assert.ok(spiffeRes.output.includes('SVID Valid & mTLS Tunnel Enforced'));
+  assert.ok(spiffeRes.stateChanges?.flagDiscovered?.includes('FLAG{WINLINX_WINDOWS_SPIFFE_IDENTITY_ATTESTED_2026}'));
+
+  // Windows Enclave VSM
+  const enclaveRes = windowsEngine.execute('Get-EnclaveStatus');
+  assert.strictEqual(enclaveRes.exitCode, 0);
+  assert.ok(enclaveRes.output.includes('VBS-Based Trustlet'));
+  assert.ok(enclaveRes.stateChanges?.flagDiscovered?.includes('FLAG{WINLINX_WINDOWS_ENCLAVE_VSM_PROTECTED_2026}'));
+});
+
 test('Lab de permissões Linux: a evidência acompanha o bit SUID de /bin/find', () => {
   const engine = new LinuxSimulatorEngine(createInitialLinuxFS());
   assert.ok(engine.hasFindSetuid());

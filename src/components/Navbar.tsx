@@ -10,7 +10,9 @@ import {
   ShieldAlert, 
   ShieldCheck, 
   Crosshair, 
-  LayoutGrid
+  LayoutGrid,
+  Search,
+  FileText
 } from 'lucide-react';
 import { OperationalPosture } from '../types/simulator';
 
@@ -53,7 +55,9 @@ export type ActiveTab =
   | 'container-runtime'
   | 'deception'
   | 'hypervisor-vbs'
-  | 'zero-trust-kernel';
+  | 'zero-trust-kernel'
+  | 'confidential-computing'
+  | 'micro-segmentation';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -64,6 +68,8 @@ interface NavbarProps {
   activeAlertsCount?: number;
   posture?: OperationalPosture;
   onTogglePosture?: () => void;
+  onOpenSearch?: () => void;
+  onOpenReport?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -74,7 +80,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   flagsFoundCount,
   activeAlertsCount = 0,
   posture = 'blue-team',
-  onTogglePosture
+  onTogglePosture,
+  onOpenSearch,
+  onOpenReport
 }) => {
   const progressPercent = totalTasksCount > 0 ? Math.round((completedTasksCount / totalTasksCount) * 100) : 0;
 
@@ -216,6 +224,28 @@ export const Navbar: React.FC<NavbarProps> = ({
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{progressPercent}%</span>
             </div>
+
+            {onOpenSearch && (
+              <button
+                onClick={onOpenSearch}
+                className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-cyan-300 hover:border-cyan-500/40 text-xs transition cursor-pointer"
+                title="Pesquisar Módulos (Ctrl + K)"
+              >
+                <Search className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden lg:inline text-[11px] font-mono text-slate-500">Ctrl+K</span>
+              </button>
+            )}
+
+            {onOpenReport && (
+              <button
+                onClick={onOpenReport}
+                className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-cyan-300 hover:border-cyan-500/40 text-xs transition cursor-pointer"
+                title="Dossiê Forense SOC"
+              >
+                <FileText className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden lg:inline text-[11px]">Dossiê</span>
+              </button>
+            )}
 
             <button
               onClick={() => setActiveTab('certificate')}

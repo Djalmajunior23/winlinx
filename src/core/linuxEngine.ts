@@ -1498,6 +1498,38 @@ FLAG{WINLINX_LINUX_IMA_DMVERITY_INTEGRITY_VERIFIED_2026}`,
         };
       }
 
+      case 'sgx-detect':
+      case 'sgx-quote': {
+        return {
+          output: `=== [Intel SGX / AMD SEV Confidential Computing Driver] ===
+[+] Hardware TEE Status: ENABLED (Ring -1 Root of Trust Active)
+[+] Enclave Page Cache (EPC): 128 MB mapped at 0x7FFF00000000
+[+] MRENCLAVE: e83a991f82c40b8a1c92019b703e4981fa0e219488310ba249cf24d1a499ef1a
+[+] Remote Attestation Quote: Signed by Intel/AMD HW Root Key (IAS/DCAP VERIFIED)
+[+] Hardware Memory Encryption Engine (MEE): AES-XTS-256 (Zero Leakage on Physical DMA Bus)
+FLAG{WINLINX_LINUX_SGX_ENCLAVE_ATTESTED_2026}`,
+          exitCode: 0,
+          stateChanges: {
+            flagDiscovered: 'FLAG{WINLINX_LINUX_SGX_ENCLAVE_ATTESTED_2026}'
+          }
+        };
+      }
+
+      case 'cilium':
+      case 'spiffe-audit': {
+        return {
+          output: `=== [Cilium eBPF Service Mesh & SPIFFE/SPIRE Identity] ===
+[+] Micro-Segmentation Status: ENFORCING (L7 Zero Trust Default-Deny)
+[+] Workload Identity SVID: spiffe://corp.local/ns/prod/sa/payment-sa (X.509 mTLS Valid)
+[+] eBPF XDP Ingress Filter: Bloqueando conexões não autenticadas da zona DMZ para DB-PAYMENTS:5432
+FLAG{WINLINX_LINUX_CILIUM_MICROSEGMENTATION_ENFORCED_2026}`,
+          exitCode: 0,
+          stateChanges: {
+            flagDiscovered: 'FLAG{WINLINX_LINUX_CILIUM_MICROSEGMENTATION_ENFORCED_2026}'
+          }
+        };
+      }
+
       case 'bpftool': {
         const sub = args[0] || 'prog';
         return {
