@@ -1,3 +1,4 @@
+import { PIPE_PLATFORMS, simulatePipe, type PipeRuns } from './pipeLab';
 import { MEMORY_IDS, simulateMemoryAccess, type MemoryPredictions } from './virtualMemoryLab';
 import { SCHEDULER_IDS, simulateScheduler, type SchedulerProgress } from './scheduler';
 import { assessInboundTcp } from './networkDefense';
@@ -9,6 +10,7 @@ import type { CommandResult, ForensicLogRecord, LabDefinition, LabTask, OSType }
 export function createLabSession() {
   return {
     revision: 0,
+    pipeRuns: {} as PipeRuns,
     memoryPredictions: {} as MemoryPredictions,
     schedulerProgress: {} as SchedulerProgress,
     id: globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
@@ -70,6 +72,10 @@ export function buildAttemptReport(lab: LabDefinition, session: LabSession) {
     version: 1, labId: lab.id, labRevision: lab.revision ?? lab.publication?.version, publication: lab.publication, attemptId: session.id, startedAt: session.startedAt,
     completedTasks: [...session.completed], submittedEvidence: Object.fromEntries(session.answers),
     logs: session.logs,
+    pipe: lab.simulation === 'pipe' ? Object.fromEntries(PIPE_PLATFORMS.flatMap(os => {
+      const run = session.pipeRuns[os];
+      return run ? [[os, { ...run, ...simulatePipe(os, run.step) }]] : [];
+    })) : undefined,
     memory: lab.simulation === 'virtual-memory' ? Object.fromEntries(MEMORY_IDS.flatMap(scenario => {
       const prediction = session.memoryPredictions[scenario];
       return prediction ? [[scenario, { prediction, ...simulateMemoryAccess(scenario) }]] : [];

@@ -1,3 +1,4 @@
+import { PIPE_END, simulatePipe } from '../src/core/pipeLab';
 import { simulateMemoryAccess } from '../src/core/virtualMemoryLab';
 import { simulateScheduler } from '../src/core/scheduler';
 import { createLabWorkspaceStore } from '../src/core/labPersistence';
@@ -531,7 +532,7 @@ test('Pacotes personalizados validam versão e preservam múltiplas tarefas', ()
 });
 
 test('Fontes de evidência dos Labs 02 a 05 correspondem aos registros da tentativa', () => {
-  for (const lab of PRACTICAL_LABS.slice(1).filter(lab => !lab.tasks.some(task => task.traceEvidence || task.schedulerEvidence || task.memoryEvidence))) {
+  for (const lab of PRACTICAL_LABS.slice(1).filter(lab => !lab.tasks.some(task => task.traceEvidence || task.schedulerEvidence || task.memoryEvidence || task.pipeEvidenceAt))) {
     const session = createLabSession();
     for (const task of lab.tasks.filter(item => item.evidence?.length)) {
       const os = task.targetOS === 'windows' ? 'windows' : 'linux';
@@ -782,4 +783,34 @@ test('Memória virtual distingue presença e proteção e exporta só casos exec
   assert.deepEqual(Object.keys(report.memory ?? {}), ['nonresident']);
   assert.equal(report.memory?.nonresident.prediction, 'immediate');
   assert.equal(report.memory?.nonresident.outcome, 'recovered');
+});
+
+test('Pipe anônimo entrega dados pendentes e só termina quando a última escrita fecha', () => {
+  for (const os of ['linux', 'windows'] as const) {
+    const first = simulatePipe(os, 1);
+    assert.equal(first.pending, true);
+    const resumed = simulatePipe(os, 2);
+    assert.equal(resumed.pending, false);
+    assert.match(resumed.timeline[1].event, /recebe Alfa/);
+    const producerClosed = simulatePipe(os, 4);
+    assert.deepEqual(producerClosed.writers, ['Auxiliar']);
+    assert.equal(producerClosed.buffer, 'Beta');
+    const drained = simulatePipe(os, 5);
+    assert.equal(drained.buffer, '');
+    assert.match(drained.timeline[4].event, /entrega Beta/);
+    assert.equal(simulatePipe(os, 6).pending, true);
+    const end = simulatePipe(os, PIPE_END);
+    assert.equal(end.pending, false);
+    assert.deepEqual(end.writers, []);
+    assert.ok(end.timeline.at(-1)?.event.includes(os === 'linux' ? '0 bytes (EOF)' : 'ERROR_BROKEN_PIPE'));
+  }
+
+  const lab = PRACTICAL_LABS.find(item => item.simulation === 'pipe')!;
+  const session = createLabSession();
+  session.pipeRuns.linux = { prediction: 'data', step: 6 };
+  const report = buildAttemptReport(lab, session);
+  assert.equal(report.labRevision, 1);
+  assert.deepEqual(Object.keys(report.pipe ?? {}), ['linux']);
+  assert.equal(report.pipe?.linux.prediction, 'data');
+  assert.equal(report.pipe?.linux.pending, true);
 });

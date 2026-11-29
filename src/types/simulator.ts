@@ -161,6 +161,7 @@ export interface LabTask {
   hint: string;
   validateWithEngineFlag?: boolean;
   validationCommand?: string;
+  pipeEvidenceAt?: number;
   memoryEvidence?: import('../core/virtualMemoryLab').MemoryCase;
   schedulerEvidence?: 'baseline' | 'comparison';
   traceEvidence?: { exitCode: number; operation: string; returnCode: number | string };
@@ -174,7 +175,7 @@ export interface LabTask {
 }
 
 export interface LabDefinition {
-  simulation?: 'scheduler' | 'virtual-memory';
+  simulation?: 'scheduler' | 'virtual-memory' | 'pipe';
   revision?: number;
   publication?: { projectId: string; version: number; publishedAt: string };
   id: string;

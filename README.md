@@ -363,3 +363,10 @@ O Lab 08 compara acesso imediato, falha de página recuperável e violação
 de proteção. O aluno registra uma previsão e usa o mapa e o rastro para
 justificar o resultado. O dossiê guarda as previsões, os acessos executados
 e a revisão. Veja a [matriz de homologação](docs/homologacao-lab-08.md).
+
+### Comunicação entre processos e ciclo de vida de recursos
+
+O Lab 09 acompanha a leitura de um pipe anônimo no Linux e no Windows.
+O aluno prevê o bloqueio, observa a entrega dos dados e fecha a última
+referência de escrita para confirmar o fim de fluxo. Consulte a
+[matriz de homologação](docs/homologacao-lab-09.md).

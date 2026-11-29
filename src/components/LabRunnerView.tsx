@@ -1,3 +1,5 @@
+import { PipeLab } from './PipeLab';
+import { PIPE_PLATFORMS } from '../core/pipeLab';
 import { VirtualMemoryLab } from './VirtualMemoryLab';
 import { SchedulerLab } from './SchedulerLab';
 import { SCHEDULER_IDS, simulateScheduler } from '../core/scheduler';
@@ -102,6 +104,7 @@ export function LabRunnerView({
   const submitEvidence = (task: LabTask, data: FormData) => {
     if (!session.observed.has(task.id)) {
       setFeedback(task.schedulerEvidence ? 'Conclua os cenários da linha do tempo antes de registrar a evidência.'
+        : task.pipeEvidenceAt ? 'Avance nos dois sistemas até a etapa indicada para registrar a evidência.'
         : task.memoryEvidence ? 'Registre uma previsão e execute o acesso correspondente antes de enviar a evidência.'
         : 'Consulte a fonte de evidência da tarefa nesta tentativa.');
       return;
@@ -380,7 +383,20 @@ export function LabRunnerView({
         </div>
 
         {/* Console Interativo do Aluno */}
-        {currentLab.simulation === 'virtual-memory' ? (
+        {currentLab.simulation === 'pipe' ? (
+          <div className="lg:col-span-7">
+            <PipeLab key={session.id} runs={session.pipeRuns} onChange={(os, prediction, step) => {
+              session.pipeRuns[os] = { prediction, step };
+              for (const task of currentLab.tasks) {
+                const threshold = task.pipeEvidenceAt;
+                if (threshold && PIPE_PLATFORMS.every(platform => (session.pipeRuns[platform]?.step ?? 0) >= threshold)) {
+                  session.observed.add(task.id);
+                }
+              }
+              onSessionChange();
+            }} />
+          </div>
+        ) : currentLab.simulation === 'virtual-memory' ? (
           <div className="lg:col-span-7">
             <VirtualMemoryLab key={session.id} predictions={session.memoryPredictions} onRun={(scenario, prediction) => {
               session.memoryPredictions[scenario] = prediction;

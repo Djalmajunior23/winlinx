@@ -1,3 +1,4 @@
+import { PIPE_END, PIPE_PLATFORMS, PIPE_PREDICTIONS, type PipeRuns } from './pipeLab';
 import { MEMORY_IDS, MEMORY_OUTCOMES, type MemoryPredictions } from './virtualMemoryLab';
 import { SCHEDULER_IDS, type SchedulerProgress } from './scheduler';
 import { createLabSession, type LabSession } from './labSession';
@@ -24,6 +25,7 @@ function snapshot(session: LabSession) {
   return {
     id: session.id,
     startedAt: session.startedAt,
+    pipeRuns: session.pipeRuns,
     memoryPredictions: session.memoryPredictions,
     schedulerProgress: session.schedulerProgress,
     linux: session.linux.snapshot(),
@@ -56,8 +58,16 @@ function restoreSession(data: SessionSnapshot): LabSession {
     const prediction = data.memoryPredictions?.[scenario];
     if (prediction && Object.hasOwn(MEMORY_OUTCOMES, prediction)) memoryPredictions[scenario] = prediction;
   }
+  const pipeRuns: PipeRuns = {};
+  for (const os of PIPE_PLATFORMS) {
+    const run = data.pipeRuns?.[os];
+    if (run && typeof run.prediction === 'string' && Object.hasOwn(PIPE_PREDICTIONS, run.prediction)
+      && Number.isInteger(run.step) && run.step >= 1 && run.step <= PIPE_END) {
+      pipeRuns[os] = run;
+    }
+  }
   return {
-    schedulerProgress, memoryPredictions,
+    schedulerProgress, memoryPredictions, pipeRuns,
     id: data.id, startedAt: data.startedAt, revision: 0,
     linux: LinuxSimulatorEngine.fromSnapshot(data.linux),
     windows: WindowsSimulatorEngine.fromSnapshot(data.windows),

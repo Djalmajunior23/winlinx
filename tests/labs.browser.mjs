@@ -580,8 +580,71 @@ try {
   await click('Reiniciar máquinas');
   await text('Tentativa atual: 0/3');
   assert.equal(await evaluate(`document.body.innerText.includes('Previsão registrada')`), false);
+  await click('Lab 09');
+  await text('Comunicação entre processos e ciclo de vida de recursos · revisão 1');
+  await tagForms();
+  await submit(0, ['vazio', 'Produtor', 'Alfa']);
+  await text('Avance nos dois sistemas');
+  const choosePipeOption = async (option) => {
+    await waitFor(() => evaluate(`[...document.querySelectorAll('select')].some(field => [...field.options].some(item => item.value === ${JSON.stringify(option)}))`), option);
+    await evaluate(`(() => {
+      const field = [...document.querySelectorAll('select')].find(select => [...select.options].some(item => item.value === ${JSON.stringify(option)}));
+      field.value = ${JSON.stringify(option)};
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+  };
+  await choosePipeOption('blocked');
+  await click('Ler pipe vazio');
+  await text('bloqueia: buffer vazio');
+  await reload();
+  await text('Previsão registrada: Leitura bloqueada');
+  for (const action of ['Escrever Alfa', 'Escrever Beta', 'Fechar escrita do produtor', 'Ler dados restantes', 'Ler novamente']) {
+    await click(action);
+  }
+  await click('Fechar referência do Produtor');
+  await text('A escrita do produtor já está fechada.');
+  await click('Fechar referência do Auxiliar');
+  await text('0 bytes (EOF)');
+
+  await choosePipeOption('windows');
+  await choosePipeOption('blocked');
+  for (const action of ['Ler pipe vazio', 'Escrever Alfa', 'Escrever Beta', 'Fechar escrita do produtor', 'Ler dados restantes', 'Ler novamente']) {
+    await click(action);
+  }
+  await click('Fechar referência do Auxiliar');
+  await text('ERROR_BROKEN_PIPE');
+  await tagForms();
+  await submit(0, ['vazio', 'Produtor', 'Alfa']);
+  await text('Tentativa atual: 1/3');
+  await tagForms();
+  await submit(0, ['Beta', 'Produtor']);
+  await text('Revise a evidência');
+  await submit(0, ['Beta', 'Auxiliar']);
+  await text('Tentativa atual: 2/3');
+  await tagForms();
+  await submit(0, ['0', 'ERROR_BROKEN_PIPE']);
+  await text('Tentativa atual: 3/3');
+  await evaluate(`(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      window.pipeExport = blob.text().then(JSON.parse);
+      return create(blob);
+    };
+  })()`);
+  await click('Exportar evidências da tentativa');
+  const pipeReport = (await send('Runtime.evaluate', {
+    expression: 'window.pipeExport', awaitPromise: true, returnByValue: true
+  })).result.value;
+  assert.equal(pipeReport.labRevision, 1);
+  assert.equal(pipeReport.pipe.linux.prediction, 'blocked');
+  assert.deepEqual(pipeReport.pipe.windows.timeline[5].writers, ['Auxiliar']);
+  assert.equal(pipeReport.pipe.windows.timeline[5].pending, true);
+  assert.equal(pipeReport.pipe.windows.timeline[6].pending, false);
+  await click('Reiniciar máquinas');
+  await text('Tentativa atual: 0/3');
+  assert.equal(await evaluate(`document.body.innerText.includes('Previsão registrada:')`), false);
   assert.deepEqual(errors, []);
-  console.log('Fluxos de laboratórios, biblioteca, escalonamento e memória verificados.');
+  console.log('Fluxos de laboratórios, biblioteca, escalonamento, memória e IPC verificados.');
 } catch (error) {
   if (process.env.GITHUB_ACTIONS === 'true') {
     const details = error.message.includes('porta do Chromium') ? `${error.message} · ${startupLog}` : error.message;

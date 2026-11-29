@@ -499,5 +499,65 @@ export const PRACTICAL_LABS: LabDefinition[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'lab-pipe-recursos-v1',
+    revision: 1,
+    simulation: 'pipe',
+    moduleSlug: 'mod-1-arquitetura',
+    title: 'Lab 09: Comunicação entre processos e ciclo de vida de recursos',
+    difficulty: 'Iniciante',
+    category: 'Processos & Memória',
+    durationMinutes: 25,
+    description: 'Compare como o Linux e o Windows tratam leituras de um pipe vazio, dados pendentes e fim de fluxo.',
+    realWorldScenario: 'Um consumidor fica esperando após o produtor fechar sua ponta de escrita. Siga o rastro para descobrir qual processo ainda mantém o canal aberto.',
+    learningGoals: [
+      'Explicar por que uma leitura pode bloquear com buffer vazio.',
+      'Identificar os processos que mantêm referências para o pipe.',
+      'Distinguir EOF no Linux da indicação de pipe encerrado no Windows.'
+    ],
+    mitreTechniques: [],
+    tasks: [
+      {
+        id: 'pipe-block-and-wake',
+        title: 'Explicar o bloqueio e a retomada',
+        targetOS: 'both',
+        pipeEvidenceAt: 2,
+        instructions: 'Registre uma previsão e observe as etapas 1 e 2 nos dois sistemas.',
+        objective: 'Identifique de qual evento a primeira leitura depende.',
+        hint: 'Compare a quantidade de dados no buffer e as referências de escrita. Veja quem envia o primeiro dado.',
+        evidence: [
+          { label: 'Estado do buffer antes da primeira leitura (vazio ou cheio)', expected: 'vazio' },
+          { label: 'Processo que escreve para retomar a leitura', expected: 'Produtor' },
+          { label: 'Dado entregue à leitura pendente', expected: 'Alfa' }
+        ]
+      },
+      {
+        id: 'pipe-drain',
+        title: 'Investigar dados restantes e nova espera',
+        targetOS: 'both',
+        pipeEvidenceAt: 6,
+        instructions: 'Avance até a segunda leitura com o produtor fechado nos dois sistemas.',
+        objective: 'Explique por que o consumidor ainda não recebeu fim de fluxo.',
+        hint: 'Confira o dado que ainda é lido após fechar o produtor e quais referências de escrita continuam abertas.',
+        evidence: [
+          { label: 'Dado lido depois de fechar a escrita do produtor', expected: 'Beta' },
+          { label: 'Processo que ainda possui uma referência de escrita', expected: 'Auxiliar' }
+        ]
+      },
+      {
+        id: 'pipe-eof',
+        title: 'Confirmar fim de fluxo nos dois sistemas',
+        targetOS: 'both',
+        pipeEvidenceAt: 7,
+        instructions: 'Escolha a referência que resta e feche-a em cada sistema. Compare os resultados.',
+        objective: 'Confirme a transição de bloqueio para fim de fluxo no rastro.',
+        hint: 'O EOF depende de todas as referências de escrita serem fechadas e do buffer já estar vazio.',
+        evidence: [
+          { label: 'Número de bytes retornado na leitura Linux', expected: '0' },
+          { label: 'Erro informado por ReadFile no Windows', expected: 'ERROR_BROKEN_PIPE' }
+        ]
+      }
+    ]
   }
 ];
