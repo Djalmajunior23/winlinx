@@ -10,9 +10,8 @@ export type SchedulerProgress = Partial<Record<SchedulerScenario, number>>;
 type Job = 'cpu' | 'io';
 type JobState = 'pronto' | 'em execução' | 'bloqueado' | 'concluído';
 
-export function simulateScheduler(scenario: SchedulerScenario) {
+export function simulateScheduler(scenario: SchedulerScenario, ioDuration = 3) {
   const { quantum, preferIO } = SCHEDULER_SCENARIOS[scenario];
-  const ioDuration = 3;
   const remaining = { cpu: 8, io: 2 };
   const ready: Job[] = ['io', 'cpu'];
   const waiting = { cpu: 0, io: 0 };

@@ -1,3 +1,5 @@
+import { buildChallenge, challengeKind, type ChallengeProgress } from './labChallenge';
+import { CONCURRENCY_MODES, initialCounter, simulateCounter, type ConcurrencyRuns } from './concurrencyLab';
 import { PIPE_PLATFORMS, simulatePipe, type PipeRuns } from './pipeLab';
 import { MEMORY_IDS, simulateMemoryAccess, type MemoryPredictions } from './virtualMemoryLab';
 import { SCHEDULER_IDS, simulateScheduler, type SchedulerProgress } from './scheduler';
@@ -10,6 +12,8 @@ import type { CommandResult, ForensicLogRecord, LabDefinition, LabTask, OSType }
 export function createLabSession() {
   return {
     revision: 0,
+    challenge: undefined as ChallengeProgress | undefined,
+    concurrencyRuns: { unlocked: [], locked: [] } as ConcurrencyRuns,
     pipeRuns: {} as PipeRuns,
     memoryPredictions: {} as MemoryPredictions,
     schedulerProgress: {} as SchedulerProgress,
@@ -47,8 +51,28 @@ export function matchesLabObservation(task: LabTask, os: OSType, command: string
     )) === true;
 }
 
-export function incorrectEvidence(task: LabTask, answers: string[]) {
-  return (task.evidence ?? []).filter(({ expected }, index) =>
+export function taskEvidence(task: LabTask, session: LabSession) {
+  const mode = task.concurrencyEvidence;
+  if (!mode) return task.evidence ?? [];
+  const run = simulateCounter(initialCounter(session.id), mode, session.concurrencyRuns[mode]);
+  return mode === 'unlocked' ? [
+    { label: 'Contador final sem proteção', expected: String(run.counter) },
+    { label: 'Tarefa que gravou por último (A ou B)', expected: run.lastWriter ?? '' }
+  ] : [
+    { label: 'Contador final com mutex', expected: String(run.counter) },
+    { label: 'Tarefa que tentou entrar e esperou (A ou B)', expected: run.events.find(event => event.operation === 'wait')?.actor ?? '' }
+  ];
+}
+
+export function updateSimulationObservation(lab: LabDefinition, session: LabSession, observed: (task: LabTask) => boolean) {
+  for (const task of lab.tasks) {
+    if (observed(task)) session.observed.add(task.id);
+  }
+}
+
+export function incorrectEvidence(task: LabTask, answers: string[], session?: LabSession) {
+  const evidence = session ? taskEvidence(task, session) : task.evidence ?? [];
+  return evidence.filter(({ expected }, index) =>
     answers[index]?.trim().toLowerCase() !== expected.trim().toLowerCase()
   ).map(field => field.label);
 }
@@ -68,10 +92,19 @@ export function executeLabCommand(labId: string, session: LabSession, os: OSType
 }
 
 export function buildAttemptReport(lab: LabDefinition, session: LabSession) {
+  const kind = challengeKind(lab);
+  const challenge = kind && session.challenge?.kind === kind ? buildChallenge(kind, session.id) : undefined;
   return {
     version: 1, labId: lab.id, labRevision: lab.revision ?? lab.publication?.version, publication: lab.publication, attemptId: session.id, startedAt: session.startedAt,
     completedTasks: [...session.completed], submittedEvidence: Object.fromEntries(session.answers),
     logs: session.logs,
+    challenge: challenge && session.challenge ? {
+      kind: session.challenge.kind, parameters: challenge.parameters, trace: challenge.trace,
+      answers: session.challenge.answers, completed: session.challenge.answers !== undefined
+    } : undefined,
+    concurrency: lab.simulation === 'concurrency' ? Object.fromEntries(CONCURRENCY_MODES.map(mode => [
+      mode, simulateCounter(initialCounter(session.id), mode, session.concurrencyRuns[mode])
+    ])) : undefined,
     pipe: lab.simulation === 'pipe' ? Object.fromEntries(PIPE_PLATFORMS.flatMap(os => {
       const run = session.pipeRuns[os];
       return run ? [[os, { ...run, ...simulatePipe(os, run.step) }]] : [];

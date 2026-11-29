@@ -298,7 +298,9 @@ ao receber cada mensagem.
 Cada laboratório tem sua própria sessão de máquinas simuladas. Ao recarregar
 a mesma aba, o WinLinx retoma as máquinas, os achados e os registros salvos
 nessa aba. Cada tentativa é gravada separadamente. Se um registro estiver
-corrompido, as demais tentativas são recuperadas. Se o armazenamento falhar,
+corrompido, as demais tentativas são recuperadas. As novas gravações de
+laboratórios personalizados incluem a definição da revisão junto à tentativa,
+o que permite recuperá-la com o índice ausente ou inválido. Se o armazenamento falhar,
 o laboratório avisa e oferece uma nova tentativa de salvamento. O botão **Reiniciar máquinas** abre uma nova tentativa e mantém
 o histórico de tarefas concluídas. O histórico usa armazenamento do navegador.
 Para guardar as evidências fora da aba, exporte o dossiê da tentativa.
@@ -370,3 +372,19 @@ O Lab 09 acompanha a leitura de um pipe anônimo no Linux e no Windows.
 O aluno prevê o bloqueio, observa a entrega dos dados e fecha a última
 referência de escrita para confirmar o fim de fluxo. Consulte a
 [matriz de homologação](docs/homologacao-lab-09.md).
+
+### Concorrência e sincronização
+
+No Lab 10, escolha a ordem em que duas tarefas leem, incrementam e gravam
+um contador. Reproduza uma atualização perdida, use o mutex para preservar
+as duas atualizações e exporte o rastro. Os valores da avaliação acompanham
+a tentativa. Veja a [matriz e o roteiro do piloto](docs/homologacao-lab-10.md).
+
+### Desafios por tentativa
+
+Os Labs 07 a 09 oferecem um desafio complementar reproduzível. A
+duração do I/O, o endereço virtual ou a referência de escrita variam
+conforme a tentativa. O aluno executa a variante e responde com base no
+rastro apresentado. O dossiê exportado da tentativa atual inclui os
+parâmetros, a resposta e o resultado. Os desafios são opcionais e os
+exercícios de referência mantêm seus critérios.

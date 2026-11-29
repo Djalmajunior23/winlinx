@@ -1,3 +1,6 @@
+import { buildChallenge, challengeErrors, CHALLENGE_KINDS } from '../src/core/labChallenge';
+import { openPublishedRevision } from '../src/core/labLibrary';
+import { initialCounter, simulateCounter } from '../src/core/concurrencyLab';
 import { PIPE_END, simulatePipe } from '../src/core/pipeLab';
 import { simulateMemoryAccess } from '../src/core/virtualMemoryLab';
 import { simulateScheduler } from '../src/core/scheduler';
@@ -551,6 +554,8 @@ function memoryStorage() {
   const writes: string[] = [];
   return {
     records, writes,
+    get length() { return records.size; },
+    key: (index: number) => [...records.keys()][index] ?? null,
     getItem: (key: string) => records.get(key) ?? null,
     setItem(key: string, value: string) { records.set(key, value); writes.push(key); },
     removeItem: (key: string) => { records.delete(key); }
@@ -813,4 +818,74 @@ test('Pipe anônimo entrega dados pendentes e só termina quando a última escri
   assert.deepEqual(Object.keys(report.pipe ?? {}), ['linux']);
   assert.equal(report.pipe?.linux.prediction, 'data');
   assert.equal(report.pipe?.linux.pending, true);
+});
+
+test('Um registro personalizado recupera a revisão e o progresso se o índice estiver ausente ou inválido', () => {
+  const first = memoryStorage();
+  const writer = createLabWorkspaceStore();
+  const workspace = writer.load(first, PRACTICAL_LABS);
+  const source = JSON.stringify({
+    version: 1, lab: { title: 'Recuperação publicada', description: 'Teste', difficulty: 'Iniciante',
+      tasks: [{title: 'Identidade', targetOS: 'linux', validationCommand: 'whoami'}] }
+  });
+  const lab = openPublishedRevision('recuperacao', { version: 2, source, publishedAt: '2026-11-29T00:00:00Z' });
+  const session = createLabSession();
+  session.completed.add(lab.tasks[0].id);
+  session.answers.set(lab.tasks[0].id, ['evidência']);
+  workspace.customLabs.push(lab);
+  workspace.sessions[lab.id] = session;
+  writer.save(first, workspace);
+
+  for (const index of [null, '{']) {
+    if (index === null) first.removeItem('winlinx_lab_workspace_v2');
+    else first.setItem('winlinx_lab_workspace_v2', index);
+    const recovered = createLabWorkspaceStore().load(first, PRACTICAL_LABS);
+    assert.equal(recovered.customLabs.find(item => item.id === lab.id)?.publication?.version, 2);
+    assert.equal(recovered.sessions[lab.id].id, session.id);
+    assert.ok(recovered.sessions[lab.id].completed.has(lab.tasks[0].id));
+    assert.deepEqual(recovered.sessions[lab.id].answers.get(lab.tasks[0].id), ['evidência']);
+  }
+});
+
+test('A avaliação de concorrência usa a execução e o valor inicial da tentativa', () => {
+  const session = createLabSession();
+  const lab = PRACTICAL_LABS.find(item => item.simulation === 'concurrency')!;
+  const starting = initialCounter(session.id);
+  session.concurrencyRuns.unlocked = ['A', 'B', 'A', 'A', 'B', 'B'];
+  session.concurrencyRuns.locked = ['A', 'B', 'A', 'A', 'B', 'B', 'B'];
+  const race = simulateCounter(starting, 'unlocked', session.concurrencyRuns.unlocked);
+  const protectedRun = simulateCounter(starting, 'locked', session.concurrencyRuns.locked);
+  assert.equal(race.counter, starting + 1);
+  assert.equal(protectedRun.counter, starting + 2);
+  assert.ok(protectedRun.events.some(event => event.actor === 'B' && event.operation === 'wait'));
+  assert.deepEqual(incorrectEvidence(lab.tasks[0], [String(starting + 1), 'B'], session), []);
+  assert.equal(incorrectEvidence(lab.tasks[1], [String(starting + 2), 'A'], session).length, 1);
+  assert.equal(buildAttemptReport(lab, session).concurrency?.unlocked.start, starting);
+});
+
+test('Desafios dos Labs 07 a 09 são reproduzíveis e avaliam a variante registrada', () => {
+  for (const kind of CHALLENGE_KINDS) {
+    const challenge = buildChallenge(kind, 'tentativa-a');
+    assert.deepEqual(challenge, buildChallenge(kind, 'tentativa-a'));
+    assert.notDeepEqual(challenge.parameters, buildChallenge(kind, 'tentativa-b').parameters);
+    assert.equal(challengeErrors(challenge, ['incorreto', 'incorreto']).length, 2);
+    const answers = challenge.fields.map(field => field.expected);
+    assert.deepEqual(challengeErrors(challenge, answers), []);
+
+    const lab = PRACTICAL_LABS.find(item => item.simulation === kind)!;
+    const session = createLabSession();
+    session.id = 'tentativa-a';
+    session.challenge = { kind, answers };
+    const storage = memoryStorage();
+    const writer = createLabWorkspaceStore();
+    const workspace = writer.load(storage, PRACTICAL_LABS);
+    workspace.sessions[lab.id] = session;
+    writer.save(storage, workspace);
+    const restored = createLabWorkspaceStore().load(storage, PRACTICAL_LABS).sessions[lab.id];
+    const report = buildAttemptReport(lab, restored);
+    assert.deepEqual(report.challenge?.parameters, challenge.parameters);
+    assert.deepEqual(report.challenge?.trace, challenge.trace);
+    assert.deepEqual(report.challenge?.answers, answers);
+    assert.equal(report.challenge?.completed, true);
+  }
 });

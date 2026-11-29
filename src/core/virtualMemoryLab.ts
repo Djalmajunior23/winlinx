@@ -26,8 +26,10 @@ export const MEMORY_PAGES = [
 
 export const hexAddress = (address: number) => '0x' + address.toString(16).toUpperCase();
 
-export function simulateMemoryAccess(id: MemoryCase) {
-  const { address, operation } = MEMORY_CASES[id];
+export function simulateMemoryAccess(id: MemoryCase, offsetOverride?: number, recoveryFrame = 0xC) {
+  const { address: referenceAddress, operation } = MEMORY_CASES[id];
+  const address = offsetOverride === undefined ? referenceAddress
+    : referenceAddress - referenceAddress % PAGE_SIZE + offsetOverride;
   const page = Math.floor(address / PAGE_SIZE);
   const offset = address % PAGE_SIZE;
   const mapping = MEMORY_PAGES.find(entry => entry.page === page)!;
@@ -41,8 +43,8 @@ export function simulateMemoryAccess(id: MemoryCase) {
   } else if (frame === null) {
     outcome = 'recovered';
     trace.push('A entrada permite o acesso, mas a página ainda não está presente. A MMU sinaliza uma falha de página.');
-    frame = 0xC;
-    trace.push('O kernel disponibiliza o quadro 0xC, atualiza a entrada e retoma a instrução.');
+    frame = recoveryFrame;
+    trace.push(`O kernel disponibiliza o quadro ${hexAddress(frame)}, atualiza a entrada e retoma a instrução.`);
   } else {
     trace.push(`A página está presente no quadro ${hexAddress(frame)} e permite a operação.`);
   }

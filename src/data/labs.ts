@@ -559,5 +559,43 @@ export const PRACTICAL_LABS: LabDefinition[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'lab-concorrencia-v1',
+    revision: 1,
+    simulation: 'concurrency',
+    moduleSlug: 'mod-1-arquitetura',
+    title: 'Lab 10: Concorrência e sincronização',
+    difficulty: 'Intermediário',
+    category: 'Processos & Memória',
+    durationMinutes: 25,
+    description: 'Controle a ordem de duas tarefas que incrementam um contador compartilhado.',
+    realWorldScenario: 'Um contador registra menos operações do que o esperado. Reproduza uma atualização perdida e teste uma correção por exclusão mútua.',
+    learningGoals: [
+      'Separar leitura, incremento local e gravação.',
+      'Localizar uma atualização perdida no rastro.',
+      'Explicar o efeito da espera por um mutex no resultado.'
+    ],
+    mitreTechniques: [],
+    tasks: [
+      {
+        id: 'concurrency-lost-update',
+        title: 'Reproduzir uma atualização perdida',
+        targetOS: 'both',
+        concurrencyEvidence: 'unlocked',
+        instructions: 'Sem proteção, controle a ordem das operações até concluir as duas tarefas com um único incremento no contador.',
+        objective: 'Observe o valor que cada tarefa lê e qual delas grava por último.',
+        hint: 'Faça as duas tarefas lerem antes da primeira gravação. Depois avance ambas até terminar.'
+      },
+      {
+        id: 'concurrency-mutex',
+        title: 'Preservar os dois incrementos com mutex',
+        targetOS: 'both',
+        concurrencyEvidence: 'locked',
+        instructions: 'Com mutex, tente avançar a segunda tarefa enquanto a primeira ainda está na seção crítica. Depois, conclua as duas.',
+        objective: 'Mostre no rastro quem aguardou o mutex e confirme o valor final.',
+        hint: 'Depois que uma tarefa lê, tente avançar a outra. Conclua a que tem o mutex para liberar a entrada.'
+      }
+    ]
   }
 ];

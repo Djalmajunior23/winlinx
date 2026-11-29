@@ -1,3 +1,7 @@
+import { LabChallenge } from './LabChallenge';
+import { challengeKind } from '../core/labChallenge';
+import { ConcurrencyLab } from './ConcurrencyLab';
+import { initialCounter, simulateCounter, type ConcurrencyMode } from '../core/concurrencyLab';
 import { PipeLab } from './PipeLab';
 import { PIPE_PLATFORMS } from '../core/pipeLab';
 import { VirtualMemoryLab } from './VirtualMemoryLab';
@@ -6,7 +10,7 @@ import { SCHEDULER_IDS, simulateScheduler } from '../core/scheduler';
 import { saveAttempt } from '../core/attemptHistory';
 import { AttemptHistory } from './AttemptHistory';
 import React, { useState } from 'react';
-import { buildAttemptReport, downloadAttemptReport, incorrectEvidence, matchesLabObservation, verifyLabState, type LabSession } from '../core/labSession';
+import { buildAttemptReport, downloadAttemptReport, incorrectEvidence, matchesLabObservation, taskEvidence, updateSimulationObservation, verifyLabState, type LabSession } from '../core/labSession';
 import type { CommandResult, LabDefinition, LabTask, OSType, ForensicLogRecord } from '../types/simulator';
 import { Terminal } from './Terminal';
 import { 
@@ -44,6 +48,7 @@ export function LabRunnerView({
   completedTasks, onExecuteCommand, onRecordLogs
 }: LabRunnerViewProps) {
   const currentLab = labs.find(lab => lab.id === activeLabId) ?? labs[0];
+  const activeChallenge = challengeKind(currentLab);
   const [activeOS, setActiveOS] = useState<OSType>(currentLab.tasks[0]?.targetOS === 'windows' ? 'windows' : 'linux');
   const [hint, setHint] = useState<{ id: string; level: number } | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -104,13 +109,14 @@ export function LabRunnerView({
   const submitEvidence = (task: LabTask, data: FormData) => {
     if (!session.observed.has(task.id)) {
       setFeedback(task.schedulerEvidence ? 'Conclua os cenários da linha do tempo antes de registrar a evidência.'
+        : task.concurrencyEvidence ? 'Conclua o cenário e confirme no rastro a atualização perdida ou a espera pelo mutex.'
         : task.pipeEvidenceAt ? 'Avance nos dois sistemas até a etapa indicada para registrar a evidência.'
         : task.memoryEvidence ? 'Registre uma previsão e execute o acesso correspondente antes de enviar a evidência.'
         : 'Consulte a fonte de evidência da tarefa nesta tentativa.');
       return;
     }
-    const answers = (task.evidence ?? []).map((_, index) => String(data.get(String(index)) ?? '').trim());
-    const incorrect = incorrectEvidence(task, answers);
+    const answers = taskEvidence(task, session).map((_, index) => String(data.get(String(index)) ?? '').trim());
+    const incorrect = incorrectEvidence(task, answers, session);
     if (incorrect.length) {
       setFeedback(`Revise a evidência para: ${incorrect.join(', ')}.`);
       return;
@@ -271,6 +277,7 @@ export function LabRunnerView({
               <p role="status" className="text-xs text-slate-300">{feedback}</p>
               {currentLab.tasks.map((task) => {
                 const isCompleted = session.completed.has(task.id);
+                const fields = taskEvidence(task, session);
                 const hintLevel = hint?.id === task.id ? hint.level : 0;
 
                 return (
@@ -310,12 +317,12 @@ export function LabRunnerView({
                       </span>
                     </div>
 
-                    {!isCompleted && task.evidence?.length && (
+                    {!isCompleted && fields.length > 0 && (
                       <form className="space-y-2 text-xs" onSubmit={event => {
                         event.preventDefault();
                         submitEvidence(task, new FormData(event.currentTarget));
                       }}>
-                        {task.evidence.map((field, index) => (
+                        {fields.map((field, index) => (
                           <label key={field.label} className="block text-slate-300">
                             {field.label}
                             <input name={String(index)} required maxLength={256}
@@ -383,16 +390,30 @@ export function LabRunnerView({
         </div>
 
         {/* Console Interativo do Aluno */}
-        {currentLab.simulation === 'pipe' ? (
+        {currentLab.simulation === 'concurrency' ? (
+          <div className="lg:col-span-7">
+            <ConcurrencyLab key={session.id} attemptId={session.id} runs={session.concurrencyRuns}
+              lockedModes={currentLab.tasks.flatMap(task => task.concurrencyEvidence && session.completed.has(task.id) ? [task.concurrencyEvidence] : [])}
+              onChange={(mode: ConcurrencyMode, actions) => {
+                session.concurrencyRuns[mode] = actions;
+                const trace = simulateCounter(initialCounter(session.id), mode, actions);
+                const passed = trace.finished && (mode === 'unlocked' ? trace.counter === trace.start + 1
+                  : trace.counter === trace.start + 2 && trace.events.some(event => event.operation === 'wait'));
+                for (const task of currentLab.tasks) {
+                  if (task.concurrencyEvidence === mode) session.observed.delete(task.id);
+                }
+                updateSimulationObservation(currentLab, session, task => passed && task.concurrencyEvidence === mode);
+                onSessionChange();
+              }} />
+          </div>
+        ) : currentLab.simulation === 'pipe' ? (
           <div className="lg:col-span-7">
             <PipeLab key={session.id} runs={session.pipeRuns} onChange={(os, prediction, step) => {
               session.pipeRuns[os] = { prediction, step };
-              for (const task of currentLab.tasks) {
+              updateSimulationObservation(currentLab, session, task => {
                 const threshold = task.pipeEvidenceAt;
-                if (threshold && PIPE_PLATFORMS.every(platform => (session.pipeRuns[platform]?.step ?? 0) >= threshold)) {
-                  session.observed.add(task.id);
-                }
-              }
+                return Boolean(threshold && PIPE_PLATFORMS.every(platform => (session.pipeRuns[platform]?.step ?? 0) >= threshold));
+              });
               onSessionChange();
             }} />
           </div>
@@ -400,9 +421,7 @@ export function LabRunnerView({
           <div className="lg:col-span-7">
             <VirtualMemoryLab key={session.id} predictions={session.memoryPredictions} onRun={(scenario, prediction) => {
               session.memoryPredictions[scenario] = prediction;
-              for (const task of currentLab.tasks) {
-                if (task.memoryEvidence === scenario) session.observed.add(task.id);
-              }
+              updateSimulationObservation(currentLab, session, task => task.memoryEvidence === scenario);
               onSessionChange();
             }} />
           </div>
@@ -411,12 +430,10 @@ export function LabRunnerView({
             <SchedulerLab progress={session.schedulerProgress} onAdvance={(scenario, step) => {
               session.schedulerProgress[scenario] = step;
               const completed = (id: typeof scenario) => (session.schedulerProgress[id] ?? 0) >= simulateScheduler(id).timeline.length;
-              for (const task of currentLab.tasks) {
-                if ((task.schedulerEvidence === 'baseline' && completed('baseline')) ||
-                    (task.schedulerEvidence === 'comparison' && SCHEDULER_IDS.every(completed))) {
-                  session.observed.add(task.id);
-                }
-              }
+              updateSimulationObservation(currentLab, session, task =>
+                (task.schedulerEvidence === 'baseline' && completed('baseline')) ||
+                (task.schedulerEvidence === 'comparison' && SCHEDULER_IDS.every(completed))
+              );
               onSessionChange();
             }} />
           </div>
@@ -487,6 +504,15 @@ export function LabRunnerView({
             )}
           </div>
         </div>
+        )}
+        {activeChallenge && (
+          <div className="lg:col-span-12">
+            <LabChallenge key={session.id} attemptId={session.id} kind={activeChallenge} progress={session.challenge}
+              onChange={progress => {
+                session.challenge = progress;
+                onSessionChange();
+              }} />
+          </div>
         )}
       </div>
     </div>

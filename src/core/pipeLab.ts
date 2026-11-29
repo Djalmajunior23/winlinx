@@ -20,11 +20,11 @@ const REFERENCES = {
   windows: { reader: 'handle 0x30', producer: 'handle 0x40', helper: 'handle 0x54' }
 } as const;
 
-export function simulatePipe(os: OSType, step: number) {
+export function simulatePipe(os: OSType, step: number, variant?: { helper: string; bufferedPayload: string }) {
   const calls = os === 'linux' ? { read: 'read', write: 'write', close: 'close' }
     : { read: 'ReadFile', write: 'WriteFile', close: 'CloseHandle' };
   const eof = os === 'linux' ? 'read retorna 0 bytes (EOF)' : 'ReadFile falha com ERROR_BROKEN_PIPE (fim do pipe)';
-  const references = REFERENCES[os];
+  const references = { ...REFERENCES[os], helper: variant?.helper ?? REFERENCES[os].helper };
   const writers = new Set(['Produtor', 'Auxiliar']);
   let buffer = '';
   let pending = false;
@@ -46,7 +46,7 @@ export function simulatePipe(os: OSType, step: number) {
         break;
       case 1:
       case 2: {
-        const payload = index === 1 ? 'Alfa' : 'Beta';
+        const payload = index === 1 ? 'Alfa' : variant?.bufferedPayload ?? 'Beta';
         buffer += payload;
         event = `Produtor · ${calls.write}(${references.producer}) envia ${payload}.`;
         if (pending) {

@@ -643,6 +643,91 @@ try {
   await click('Reiniciar máquinas');
   await text('Tentativa atual: 0/3');
   assert.equal(await evaluate(`document.body.innerText.includes('Previsão registrada:')`), false);
+  await waitFor(() => evaluate(`(() => {
+    const saved = JSON.parse(sessionStorage.getItem('winlinx_lab_workspace_v2:lab:lab-pipe-recursos-v1'));
+    return saved?.session.id !== ${JSON.stringify(pipeReport.attemptId)} && saved?.session.completed.length === 0;
+  })()`), 'gravação do reset antes de corromper o índice');
+  await evaluate(`sessionStorage.setItem('winlinx_lab_workspace_v2', '{')`);
+  await reload();
+  await send('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  const mobileLabs = 'button[aria-label="Labs"]';
+  await waitFor(() => evaluate(`Boolean(document.querySelector('${mobileLabs}'))`), 'navegação de laboratórios em viewport móvel');
+  await evaluate(`document.querySelector('${mobileLabs}').focus()`);
+  await send('Input.dispatchKeyEvent', {type: 'keyDown', code: 'Space', key: ' ', windowsVirtualKeyCode: 32});
+  await send('Input.dispatchKeyEvent', {type: 'keyUp', code: 'Space', key: ' ', windowsVirtualKeyCode: 32});
+  await text('Parte dos dados salvos estava indisponível');
+  assert.ok(await evaluate(`document.querySelector('${mobileLabs}').getAttribute('aria-current') === 'page'`));
+  await click('Laboratório versionado · v1');
+  await text('Laboratório versionado · versão 1');
+  await text('Tentativa atual: 1/1');
+
+  await click('Lab 10');
+  await text('Concorrência e sincronização · revisão 1');
+  const start = await evaluate(`Number(document.body.innerText.match(/Contador inicial: (\\d+)/)[1])`);
+  for (const actor of ['A', 'B', 'A', 'A', 'B', 'B']) await click('Avançar tarefa ' + actor);
+  await tagForms();
+  await submit(0, [String(start + 2), 'B']);
+  await text('Revise a evidência');
+  await submit(0, [String(start + 1), 'B']);
+  await text('Tentativa atual: 1/2');
+  await evaluate(`(() => {
+    const select = [...document.querySelectorAll('select')].find(field => field.querySelector('option[value="locked"]'));
+    select.value = 'locked';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  for (const actor of ['A', 'B', 'A', 'A', 'B', 'B', 'B']) await click('Avançar tarefa ' + actor);
+  await text('Aguarda o mutex com a tarefa A.');
+  await tagForms();
+  await submit(0, [String(start + 2), 'B']);
+  await text('Tentativa atual: 2/2');
+  await evaluate(`(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      window.concurrencyExport = blob.text().then(JSON.parse);
+      return create(blob);
+    };
+    [...document.querySelectorAll('button')].find(button => button.innerText.includes('Exportar evidências da tentativa')).focus();
+  })()`);
+  await send('Input.dispatchKeyEvent', {type: 'keyDown', code: 'Space', key: ' ', windowsVirtualKeyCode: 32});
+  await send('Input.dispatchKeyEvent', {type: 'keyUp', code: 'Space', key: ' ', windowsVirtualKeyCode: 32});
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'));
+  const concurrencyReport = (await send('Runtime.evaluate', {
+    expression: 'window.concurrencyExport', awaitPromise: true, returnByValue: true
+  })).result.value;
+  assert.equal(concurrencyReport.concurrency.unlocked.counter, start + 1);
+  assert.equal(concurrencyReport.concurrency.locked.counter, start + 2);
+  await click('Lab 08');
+  await click('Executar desafio variável');
+  await text('Registrar resposta do desafio');
+  const response = await evaluate(`(() => {
+    const panel = [...document.querySelectorAll('section')].find(section => section.querySelector('h3')?.textContent === 'Desafio da tentativa');
+    panel.querySelector('form').id = 'challenge-form';
+    const trace = panel.querySelector('ol').innerText;
+    return [trace.split('deslocamento ')[1].split('.')[0], trace.split('endereço físico ')[1].split('.')[0]];
+  })()`);
+  await fill('#challenge-form input[name="0"]', 'incorreto');
+  await fill('#challenge-form input[name="1"]', response[1]);
+  await click('Registrar resposta do desafio');
+  await text('Confira no rastro');
+  await fill('#challenge-form input[name="0"]', response[0]);
+  await click('Registrar resposta do desafio');
+  await text('Desafio concluído nesta tentativa.');
+  await reload();
+  await text('Desafio concluído nesta tentativa.');
+  await evaluate(`(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      window.challengeExport = blob.text().then(JSON.parse);
+      return create(blob);
+    };
+  })()`);
+  await click('Exportar evidências da tentativa');
+  const challengeReport = (await send('Runtime.evaluate', {
+    expression: 'window.challengeExport', awaitPromise: true, returnByValue: true
+  })).result.value;
+  assert.equal(challengeReport.challenge.kind, 'virtual-memory');
+  assert.equal(challengeReport.challenge.completed, true);
+  assert.deepEqual(challengeReport.challenge.answers, response);
   assert.deepEqual(errors, []);
   console.log('Fluxos de laboratórios, biblioteca, escalonamento, memória e IPC verificados.');
 } catch (error) {

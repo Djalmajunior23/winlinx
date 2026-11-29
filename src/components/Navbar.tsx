@@ -81,9 +81,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-y-2 py-2">
           {/* Logo & Marca */}
-          <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveTab('dashboard')}>
+          <button type="button" aria-label="Página inicial do WinLinx" className="flex items-center space-x-3 text-left rounded focus-visible:outline focus-visible:outline-cyan-300" onClick={() => setActiveTab('dashboard')}>
             <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-cyan-500 to-blue-600 p-0.5 shadow-lg shadow-cyan-500/20">
               <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
                 <Shield className="w-5 h-5 text-cyan-400" />
@@ -102,11 +102,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 Simulador de SOs (Aberto vs Fechado) & Cibersegurança
               </p>
             </div>
-          </div>
+          </button>
 
           {/* Navegação Principal Limpa: Dashboard Central + Atalhos Essenciais */}
-          <nav className="flex items-center space-x-1.5">
+          <nav aria-label="Navegação principal" className="flex w-full order-last flex-wrap items-center gap-1.5 md:order-none md:w-auto [&_button]:focus-visible:outline [&_button]:focus-visible:outline-cyan-300">
             <button
+              aria-label="Dashboard de Módulos"
+              aria-current={activeTab === 'dashboard' ? 'page' : undefined}
               onClick={() => setActiveTab('dashboard')}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer ${
                 activeTab === 'dashboard'
@@ -119,6 +121,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <button
+              aria-label="Dual-Shell"
+              aria-current={activeTab === 'dual-lab' ? 'page' : undefined}
               onClick={() => setActiveTab('dual-lab')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'dual-lab'
@@ -131,6 +135,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <button
+              aria-label="Comparador"
+              aria-current={activeTab === 'comparator' ? 'page' : undefined}
               onClick={() => setActiveTab('comparator')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'comparator'
@@ -143,6 +149,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <button
+              aria-label="Labs"
+              aria-current={activeTab === 'labs' ? 'page' : undefined}
               onClick={() => setActiveTab('labs')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'labs'
@@ -155,6 +163,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <button
+              aria-label="EDR SOC"
+              aria-current={activeTab === 'edr' ? 'page' : undefined}
               onClick={() => setActiveTab('edr')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center space-x-1.5 cursor-pointer ${
                 activeTab === 'edr'

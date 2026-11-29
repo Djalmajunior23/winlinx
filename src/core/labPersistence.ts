@@ -1,3 +1,5 @@
+import { buildChallenge, challengeErrors, CHALLENGE_KINDS, type ChallengeProgress } from './labChallenge';
+import { CONCURRENCY_LIMIT, CONCURRENCY_MODES, type ConcurrencyRuns } from './concurrencyLab';
 import { PIPE_END, PIPE_PLATFORMS, PIPE_PREDICTIONS, type PipeRuns } from './pipeLab';
 import { MEMORY_IDS, MEMORY_OUTCOMES, type MemoryPredictions } from './virtualMemoryLab';
 import { SCHEDULER_IDS, type SchedulerProgress } from './scheduler';
@@ -19,12 +21,14 @@ interface LabWorkspace {
   archivedLogs: ForensicLogRecord[];
 }
 
-type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & Partial<Pick<Storage, 'length' | 'key'>>;
 
 function snapshot(session: LabSession) {
   return {
     id: session.id,
     startedAt: session.startedAt,
+    challenge: session.challenge,
+    concurrencyRuns: session.concurrencyRuns,
     pipeRuns: session.pipeRuns,
     memoryPredictions: session.memoryPredictions,
     schedulerProgress: session.schedulerProgress,
@@ -66,8 +70,23 @@ function restoreSession(data: SessionSnapshot): LabSession {
       pipeRuns[os] = run;
     }
   }
+  const concurrencyRuns: ConcurrencyRuns = { unlocked: [], locked: [] };
+  for (const mode of CONCURRENCY_MODES) {
+    const actions = data.concurrencyRuns?.[mode];
+    if (Array.isArray(actions) && actions.length <= CONCURRENCY_LIMIT && actions.every(actor => actor === 'A' || actor === 'B')) {
+      concurrencyRuns[mode] = actions;
+    }
+  }
+  let challenge: ChallengeProgress | undefined;
+  const savedChallenge = data.challenge;
+  if (savedChallenge && CHALLENGE_KINDS.includes(savedChallenge.kind)) {
+    const { kind, answers } = savedChallenge;
+    challenge = { kind };
+    if (Array.isArray(answers) && answers.every(answer => typeof answer === 'string') &&
+      challengeErrors(buildChallenge(kind, data.id), answers).length === 0) challenge.answers = answers;
+  }
   return {
-    schedulerProgress, memoryPredictions, pipeRuns,
+    schedulerProgress, memoryPredictions, pipeRuns, concurrencyRuns, challenge,
     id: data.id, startedAt: data.startedAt, revision: 0,
     linux: LinuxSimulatorEngine.fromSnapshot(data.linux),
     windows: WindowsSimulatorEngine.fromSnapshot(data.windows),
@@ -161,8 +180,32 @@ export function createLabWorkspaceStore() {
     if (rawMetadata !== null && metadata?.version !== 2) onCorruption();
     const archived = parse(read(ARCHIVE_KEY));
     if (archived !== undefined && !Array.isArray(archived)) onCorruption();
+    const indexed = metadata?.version === 2 ? metadata : {};
+    const knownCustom = Array.isArray(indexed.customLabs) ? indexed.customLabs : [];
+    if (indexed.customLabs !== undefined && !Array.isArray(indexed.customLabs)) onCorruption();
+    const definitions = new Map<string, LabDefinition>();
+    for (const lab of knownCustom) {
+      if (isCustomLab(lab)) definitions.set(lab.id, lab);
+      else onCorruption();
+    }
+    const embedded = new Set<string>();
+    const prefix = attemptKey('lab-custom-');
+    try {
+      for (let index = 0; index < (storage?.length ?? 0); index++) {
+        const key = storage?.key?.(index);
+        if (!key?.startsWith(prefix)) continue;
+        const data = parse(read(key));
+        if (data?.version !== 2 || data.lab === undefined) continue;
+        if (!isCustomLab(data.lab) || attemptKey(data.lab.id) !== key) {
+          onCorruption();
+          continue;
+        }
+        embedded.add(data.lab.id);
+        definitions.set(data.lab.id, data.lab);
+      }
+    } catch { onCorruption(); }
     const storedIds = new Map<string, string>();
-    const workspace = recoverWorkspace(officialLabs, metadata?.version === 2 ? metadata : {},
+    const workspace = recoverWorkspace(officialLabs, { ...indexed, customLabs: [...definitions.values()] },
       id => {
         const raw = read(attemptKey(id));
         if (raw === null) return undefined;
@@ -177,7 +220,7 @@ export function createLabWorkspaceStore() {
     for (const [id, storedId] of storedIds) {
       const session = workspace.sessions[id];
       // Recovery creates a different attempt ID; leave it pending for the next save.
-      if (session && session.id === storedId) {
+      if (session && session.id === storedId && (!definitions.has(id) || embedded.has(id))) {
         written.set(id, { session, revision: session.revision });
       }
     }
@@ -196,11 +239,12 @@ export function createLabWorkspaceStore() {
     }
 
     let failure: unknown;
+    const customById = new Map(workspace.customLabs.map(lab => [lab.id, lab]));
     for (const [id, session] of Object.entries(workspace.sessions)) {
       const previous = written.get(id);
       if (previous?.session === session && previous.revision === session.revision) continue;
       try {
-        storage.setItem(attemptKey(id), JSON.stringify({ version: 2, session: snapshot(session) }));
+        storage.setItem(attemptKey(id), JSON.stringify({ version: 2, lab: customById.get(id), session: snapshot(session) }));
         written.set(id, { session, revision: session.revision });
       } catch (error) {
         failure ??= error;
