@@ -1,3 +1,4 @@
+import { MEMORY_IDS, simulateMemoryAccess, type MemoryPredictions } from './virtualMemoryLab';
 import { SCHEDULER_IDS, simulateScheduler, type SchedulerProgress } from './scheduler';
 import { assessInboundTcp } from './networkDefense';
 import { createInitialLinuxFS, createInitialWindowsFS } from './defaultFileSystem';
@@ -8,6 +9,7 @@ import type { CommandResult, ForensicLogRecord, LabDefinition, LabTask, OSType }
 export function createLabSession() {
   return {
     revision: 0,
+    memoryPredictions: {} as MemoryPredictions,
     schedulerProgress: {} as SchedulerProgress,
     id: globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
     startedAt: new Date().toISOString(),
@@ -68,6 +70,10 @@ export function buildAttemptReport(lab: LabDefinition, session: LabSession) {
     version: 1, labId: lab.id, labRevision: lab.revision ?? lab.publication?.version, publication: lab.publication, attemptId: session.id, startedAt: session.startedAt,
     completedTasks: [...session.completed], submittedEvidence: Object.fromEntries(session.answers),
     logs: session.logs,
+    memory: lab.simulation === 'virtual-memory' ? Object.fromEntries(MEMORY_IDS.flatMap(scenario => {
+      const prediction = session.memoryPredictions[scenario];
+      return prediction ? [[scenario, { prediction, ...simulateMemoryAccess(scenario) }]] : [];
+    })) : undefined,
     scheduling: lab.simulation === 'scheduler' ? Object.fromEntries(SCHEDULER_IDS.map(scenario => {
       const run = simulateScheduler(scenario);
       const observed = session.schedulerProgress[scenario] ?? 0;

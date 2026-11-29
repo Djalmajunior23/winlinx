@@ -437,5 +437,67 @@ export const PRACTICAL_LABS: LabDefinition[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'lab-memoria-virtual-v1',
+    revision: 1,
+    simulation: 'virtual-memory',
+    moduleSlug: 'mod-1-arquitetura',
+    title: 'Lab 08: Memória virtual e proteção de páginas',
+    difficulty: 'Iniciante',
+    category: 'Processos & Memória',
+    durationMinutes: 25,
+    description: 'Use o mapa de memória para prever o resultado de três acessos e compare suas previsões com o rastro da MMU.',
+    realWorldScenario: 'Uma leitura funciona, outra faz o kernel disponibilizar uma página e uma escrita é recusada. Investigue o que diferencia os três casos.',
+    learningGoals: [
+      'Identificar página e deslocamento em um endereço virtual.',
+      'Distinguir presença da página de permissão de acesso.',
+      'Explicar quando o kernel pode retomar a instrução.'
+    ],
+    mitreTechniques: [],
+    tasks: [
+      {
+        id: 'memory-resident',
+        title: 'A · Explicar o acesso imediato',
+        targetOS: 'both',
+        memoryEvidence: 'resident',
+        instructions: 'No cenário A, preveja e execute a leitura. Relacione o endereço à página indicada no mapa.',
+        objective: 'Explique por que a leitura já pode avançar.',
+        hint: 'O mapa mostra se a página está presente. Para dividir endereço e deslocamento, comece pelo limite de 4 KiB.',
+        evidence: [
+          { label: 'Endereço virtual acessado', expected: '0x1234' },
+          { label: 'Número da página virtual', expected: '1' },
+          { label: 'A página já estava presente? (sim ou não)', expected: 'sim' }
+        ]
+      },
+      {
+        id: 'memory-recovered',
+        title: 'B · Explicar a retomada após a falha de página',
+        targetOS: 'both',
+        memoryEvidence: 'nonresident',
+        instructions: 'No cenário B, preveja e execute a leitura. Identifique o estado inicial e a etapa que permite a retomada.',
+        objective: 'Diferencie a falta de um quadro inicial de uma operação sem permissão.',
+        hint: 'A leitura já é permitida pela entrada. Compare o campo Presente com a ação do kernel no rastro.',
+        evidence: [
+          { label: 'Endereço virtual acessado', expected: '0x2345' },
+          { label: 'A página já estava presente? (sim ou não)', expected: 'não' },
+          { label: 'Quadro disponibilizado antes da retomada', expected: '0xC' }
+        ]
+      },
+      {
+        id: 'memory-denied',
+        title: 'C · Explicar a violação de proteção',
+        targetOS: 'both',
+        memoryEvidence: 'protected',
+        instructions: 'No cenário C, preveja e execute a escrita. Use a presença e a permissão para explicar a negativa.',
+        objective: 'Mostre por que disponibilizar um quadro não resolveria o problema.',
+        hint: 'Compare a operação solicitada com as letras R e W na entrada da página.',
+        evidence: [
+          { label: 'Endereço virtual acessado', expected: '0x3456' },
+          { label: 'Permissão da página (R ou R/W)', expected: 'R' },
+          { label: 'O kernel retomou a escrita? (sim ou não)', expected: 'não' }
+        ]
+      }
+    ]
   }
 ];

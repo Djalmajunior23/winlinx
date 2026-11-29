@@ -522,8 +522,66 @@ try {
   await click('Reiniciar máquinas');
   await text('Tentativa atual: 0/2');
   await text('0 de 10 ticks observados');
+  await click('Lab 08');
+  await text('Memória virtual e proteção de páginas · revisão 1');
+  await tagForms();
+  await submit(0, ['0x1234', '1', 'sim']);
+  await text('Registre uma previsão e execute o acesso correspondente');
+  const chooseMemoryOption = async (option) => {
+    await waitFor(() => evaluate(`[...document.querySelectorAll('select')].some(field => [...field.options].some(item => item.value === ${JSON.stringify(option)}))`), option);
+    await evaluate(`(() => {
+      const field = [...document.querySelectorAll('select')].find(select => [...select.options].some(item => item.value === ${JSON.stringify(option)}));
+      field.value = ${JSON.stringify(option)};
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+  };
+  await chooseMemoryOption('immediate');
+  await click('Executar acesso');
+  await text('Resultado: Acesso imediato');
+  await tagForms();
+  await submit(0, ['0x1234', '2', 'sim']);
+  await text('Revise a evidência');
+  await submit(0, ['0x1234', '1', 'sim']);
+  await text('Tentativa atual: 1/3');
+
+  await chooseMemoryOption('nonresident');
+  await chooseMemoryOption('immediate');
+  await click('Executar acesso');
+  await text('Resultado: Falha de página recuperável');
+  await reload();
+  await chooseMemoryOption('nonresident');
+  await text('Resultado: Falha de página recuperável');
+  await tagForms();
+  await submit(0, ['0x2345', 'não', '0xC']);
+  await text('Tentativa atual: 2/3');
+
+  await chooseMemoryOption('protected');
+  await chooseMemoryOption('denied');
+  await click('Executar acesso');
+  await text('Resultado: Violação de proteção');
+  await tagForms();
+  await submit(0, ['0x3456', 'R', 'não']);
+  await text('Tentativa atual: 3/3');
+  await evaluate(`(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      window.memoryExport = blob.text().then(JSON.parse);
+      return create(blob);
+    };
+  })()`);
+  await click('Exportar evidências da tentativa');
+  const memoryReport = (await send('Runtime.evaluate', {
+    expression: 'window.memoryExport', awaitPromise: true, returnByValue: true
+  })).result.value;
+  assert.equal(memoryReport.labRevision, 1);
+  assert.equal(memoryReport.memory.nonresident.prediction, 'immediate');
+  assert.equal(memoryReport.memory.nonresident.outcome, 'recovered');
+  assert.equal(memoryReport.memory.protected.physicalAddress, null);
+  await click('Reiniciar máquinas');
+  await text('Tentativa atual: 0/3');
+  assert.equal(await evaluate(`document.body.innerText.includes('Previsão registrada')`), false);
   assert.deepEqual(errors, []);
-  console.log('Fluxos de laboratórios, biblioteca e escalonamento verificados.');
+  console.log('Fluxos de laboratórios, biblioteca, escalonamento e memória verificados.');
 } catch (error) {
   if (process.env.GITHUB_ACTIONS === 'true') {
     const details = error.message.includes('porta do Chromium') ? `${error.message} · ${startupLog}` : error.message;

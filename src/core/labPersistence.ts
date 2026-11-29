@@ -1,3 +1,4 @@
+import { MEMORY_IDS, MEMORY_OUTCOMES, type MemoryPredictions } from './virtualMemoryLab';
 import { SCHEDULER_IDS, type SchedulerProgress } from './scheduler';
 import { createLabSession, type LabSession } from './labSession';
 import { LinuxSimulatorEngine } from './linuxEngine';
@@ -23,6 +24,7 @@ function snapshot(session: LabSession) {
   return {
     id: session.id,
     startedAt: session.startedAt,
+    memoryPredictions: session.memoryPredictions,
     schedulerProgress: session.schedulerProgress,
     linux: session.linux.snapshot(),
     windows: session.windows.snapshot(),
@@ -49,8 +51,13 @@ function restoreSession(data: SessionSnapshot): LabSession {
     const step = data.schedulerProgress?.[scenario];
     if (typeof step === 'number' && Number.isInteger(step) && step >= 0) schedulerProgress[scenario] = step;
   }
+  const memoryPredictions: MemoryPredictions = {};
+  for (const scenario of MEMORY_IDS) {
+    const prediction = data.memoryPredictions?.[scenario];
+    if (prediction && Object.hasOwn(MEMORY_OUTCOMES, prediction)) memoryPredictions[scenario] = prediction;
+  }
   return {
-    schedulerProgress,
+    schedulerProgress, memoryPredictions,
     id: data.id, startedAt: data.startedAt, revision: 0,
     linux: LinuxSimulatorEngine.fromSnapshot(data.linux),
     windows: WindowsSimulatorEngine.fromSnapshot(data.windows),

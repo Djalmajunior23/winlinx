@@ -356,3 +356,10 @@ O Lab 07 compara uma referência com duas variações controladas de
 escalonamento. Avance a linha do tempo por ticks, compare a espera por
 CPU e a duração do I/O e exporte os três rastros no dossiê.
 Veja a [matriz de homologação e o roteiro do piloto](docs/homologacao-lab-07.md).
+
+### Memória virtual e proteção de páginas
+
+O Lab 08 compara acesso imediato, falha de página recuperável e violação
+de proteção. O aluno registra uma previsão e usa o mapa e o rastro para
+justificar o resultado. O dossiê guarda as previsões, os acessos executados
+e a revisão. Veja a [matriz de homologação](docs/homologacao-lab-08.md).

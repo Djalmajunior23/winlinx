@@ -1,3 +1,4 @@
+import { simulateMemoryAccess } from '../src/core/virtualMemoryLab';
 import { simulateScheduler } from '../src/core/scheduler';
 import { createLabWorkspaceStore } from '../src/core/labPersistence';
 import { readCustomLabPackage } from '../src/core/customLabPackage';
@@ -530,7 +531,7 @@ test('Pacotes personalizados validam versão e preservam múltiplas tarefas', ()
 });
 
 test('Fontes de evidência dos Labs 02 a 05 correspondem aos registros da tentativa', () => {
-  for (const lab of PRACTICAL_LABS.slice(1).filter(lab => !lab.tasks.some(task => task.traceEvidence || task.schedulerEvidence))) {
+  for (const lab of PRACTICAL_LABS.slice(1).filter(lab => !lab.tasks.some(task => task.traceEvidence || task.schedulerEvidence || task.memoryEvidence))) {
     const session = createLabSession();
     for (const task of lab.tasks.filter(item => item.evidence?.length)) {
       const os = task.targetOS === 'windows' ? 'windows' : 'linux';
@@ -757,4 +758,28 @@ test('Escalonamento separa duração do I/O da espera por CPU e preserva rastro 
   assert.equal(report.labRevision, 1);
   assert.equal(report.scheduling?.baseline.timeline.length, 4);
   assert.equal(report.scheduling?.baseline.metrics, undefined);
+});
+
+test('Memória virtual distingue presença e proteção e exporta só casos executados', () => {
+  const resident = simulateMemoryAccess('resident');
+  const nonresident = simulateMemoryAccess('nonresident');
+  const denied = simulateMemoryAccess('protected');
+  assert.equal(resident.outcome, 'immediate');
+  assert.equal(resident.physicalAddress, 0xA234);
+  assert.equal(nonresident.initiallyPresent, false);
+  assert.equal(nonresident.outcome, 'recovered');
+  assert.equal(nonresident.physicalAddress, 0xC345);
+  assert.ok(nonresident.trace.some(line => line.includes('retoma')));
+  assert.equal(denied.initiallyPresent, true);
+  assert.equal(denied.outcome, 'denied');
+  assert.equal(denied.physicalAddress, null);
+
+  const lab = PRACTICAL_LABS.find(item => item.simulation === 'virtual-memory')!;
+  const session = createLabSession();
+  session.memoryPredictions.nonresident = 'immediate';
+  const report = buildAttemptReport(lab, session);
+  assert.equal(report.labRevision, 1);
+  assert.deepEqual(Object.keys(report.memory ?? {}), ['nonresident']);
+  assert.equal(report.memory?.nonresident.prediction, 'immediate');
+  assert.equal(report.memory?.nonresident.outcome, 'recovered');
 });

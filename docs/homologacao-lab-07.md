@@ -2,7 +2,8 @@
 
 - **Identificador:** `lab-escalonamento-io-v1`
 - **Revisão:** 1
-- **Vínculo com a aplicação:** commit que incluir este dossiê.
+- **Vínculo com a aplicação:** [a0f8643](https://github.com/Djalmajunior23/winlinx/commit/a0f8643327778cdb7a5bca6e8543a0465070a4ab).
+- **CI técnica após estabilizar o teste de navegador:** [Execução 46209684475](https://github.com/Djalmajunior23/winlinx/actions/runs/46209684475).
 
 ## Modelo didático
 
