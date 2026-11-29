@@ -1,3 +1,5 @@
+import { SchedulerLab } from './SchedulerLab';
+import { SCHEDULER_IDS, simulateScheduler } from '../core/scheduler';
 import { saveAttempt } from '../core/attemptHistory';
 import { AttemptHistory } from './AttemptHistory';
 import React, { useState } from 'react';
@@ -98,7 +100,8 @@ export function LabRunnerView({
 
   const submitEvidence = (task: LabTask, data: FormData) => {
     if (!session.observed.has(task.id)) {
-      setFeedback('Consulte a fonte de evidência da tarefa nesta tentativa.');
+      setFeedback(task.schedulerEvidence ? 'Conclua os cenários da linha do tempo antes de registrar a evidência.'
+        : 'Consulte a fonte de evidência da tarefa nesta tentativa.');
       return;
     }
     const answers = (task.evidence ?? []).map((_, index) => String(data.get(String(index)) ?? '').trim());
@@ -375,6 +378,21 @@ export function LabRunnerView({
         </div>
 
         {/* Console Interativo do Aluno */}
+        {currentLab.simulation === 'scheduler' ? (
+          <div className="lg:col-span-7">
+            <SchedulerLab progress={session.schedulerProgress} onAdvance={(scenario, step) => {
+              session.schedulerProgress[scenario] = step;
+              const completed = (id: typeof scenario) => (session.schedulerProgress[id] ?? 0) >= simulateScheduler(id).timeline.length;
+              for (const task of currentLab.tasks) {
+                if ((task.schedulerEvidence === 'baseline' && completed('baseline')) ||
+                    (task.schedulerEvidence === 'comparison' && SCHEDULER_IDS.every(completed))) {
+                  session.observed.add(task.id);
+                }
+              }
+              onSessionChange();
+            }} />
+          </div>
+        ) : (
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-2.5">
             <span className="text-xs font-semibold text-slate-300">
@@ -441,6 +459,7 @@ export function LabRunnerView({
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

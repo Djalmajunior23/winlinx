@@ -464,8 +464,55 @@ try {
   await click('Reiniciar máquinas');
   await text('Histórico: 4/4 · Tentativa atual: 0/4');
   assert.equal(await evaluate(`document.body.innerText.includes('linux · cat /home/aluno/arquivo-inexistente.txt · saída 1')`), false);
+  await click('Lab 07');
+  await text('Escalonamento e espera por I/O · revisão 1');
+  await tagForms();
+  await submit(0, ['4', '5', 'pronto']);
+  await text('Conclua os cenários da linha do tempo');
+  await click('Avançar um tick');
+  await text('1 de 10 ticks observados');
+  await reload();
+  await text('1 de 10 ticks observados');
+  await click('Concluir cenário');
+  await text('10 de 10 ticks observados');
+  await tagForms();
+  await submit(0, ['4', '4', 'pronto']);
+  await text('Revise a evidência');
+  await submit(0, ['4', '5', 'pronto']);
+  await text('Tentativa atual: 1/2');
+  for (const scenario of ['priority', 'quantum']) {
+    await evaluate(`(() => {
+      const select = [...document.querySelectorAll('select')].find(field => field.querySelector('option[value="priority"]'));
+      select.value = ${JSON.stringify(scenario)};
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await text('0 de 10 ticks observados');
+    await click('Concluir cenário');
+    await text('10 de 10 ticks observados');
+  }
+  await tagForms();
+  await submit(0, ['0', '0', '3']);
+  await text('Tentativa atual: 2/2');
+  await evaluate(`(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      window.schedulerExport = blob.text().then(JSON.parse);
+      return create(blob);
+    };
+  })()`);
+  await click('Exportar evidências da tentativa');
+  const schedulerReport = (await send('Runtime.evaluate', {
+    expression: 'window.schedulerExport', awaitPromise: true, returnByValue: true
+  })).result.value;
+  assert.equal(schedulerReport.labRevision, 1);
+  assert.equal(schedulerReport.scheduling.baseline.metrics.postIOWait, 1);
+  assert.equal(schedulerReport.scheduling.priority.metrics.postIOWait, 0);
+  assert.equal(schedulerReport.scheduling.quantum.metrics.ioDuration, 3);
+  await click('Reiniciar máquinas');
+  await text('Tentativa atual: 0/2');
+  await text('0 de 10 ticks observados');
   assert.deepEqual(errors, []);
-  console.log('Lab 02: evidência, rejeição, contenção, isolamento, retomada e reset verificados.');
+  console.log('Fluxos de laboratórios, biblioteca e escalonamento verificados.');
 } finally {
   socket?.close();
   browser.kill();
@@ -473,5 +520,5 @@ try {
   if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
     await Promise.race([new Promise(resolve => browser.once('exit', resolve)), delay(2000)]);
   }
-  await rm(profile, {recursive: true, force: true});
+  await rm(profile, {recursive: true, force: true, maxRetries: 5});
 }

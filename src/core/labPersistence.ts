@@ -1,3 +1,4 @@
+import { SCHEDULER_IDS, type SchedulerProgress } from './scheduler';
 import { createLabSession, type LabSession } from './labSession';
 import { LinuxSimulatorEngine } from './linuxEngine';
 import { WindowsSimulatorEngine } from './windowsEngine';
@@ -22,6 +23,7 @@ function snapshot(session: LabSession) {
   return {
     id: session.id,
     startedAt: session.startedAt,
+    schedulerProgress: session.schedulerProgress,
     linux: session.linux.snapshot(),
     windows: session.windows.snapshot(),
     completed: [...session.completed],
@@ -42,7 +44,13 @@ function restoreSession(data: SessionSnapshot): LabSession {
     throw new Error('Estado de máquina inválido.');
   }
 
+  const schedulerProgress: SchedulerProgress = {};
+  for (const scenario of SCHEDULER_IDS) {
+    const step = data.schedulerProgress?.[scenario];
+    if (typeof step === 'number' && Number.isInteger(step) && step >= 0) schedulerProgress[scenario] = step;
+  }
   return {
+    schedulerProgress,
     id: data.id, startedAt: data.startedAt, revision: 0,
     linux: LinuxSimulatorEngine.fromSnapshot(data.linux),
     windows: WindowsSimulatorEngine.fromSnapshot(data.windows),

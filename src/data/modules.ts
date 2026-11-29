@@ -37,7 +37,7 @@ export const CURRICULUM_MODULES: CurriculumModule[] = [
         offensePerspective: 'Exploração de vulnerabilidades de kernel para elevação total de privilégios (BYOVD - Bring Your Own Vulnerable Driver).'
       }
     ],
-    labIds: ['lab-processes-memory', 'lab-execucao-kernel-v1']
+    labIds: ['lab-processes-memory', 'lab-execucao-kernel-v1', 'lab-escalonamento-io-v1']
   },
   {
     id: 'mod-2-permissoes-acesso',

@@ -389,5 +389,53 @@ export const PRACTICAL_LABS: LabDefinition[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'lab-escalonamento-io-v1',
+    revision: 1,
+    simulation: 'scheduler',
+    moduleSlug: 'mod-1-arquitetura',
+    title: 'Lab 07: Escalonamento e espera por I/O',
+    difficulty: 'Iniciante',
+    category: 'Processos & Memória',
+    durationMinutes: 25,
+    description: 'Observe duas tarefas competindo por uma CPU enquanto uma delas espera por I/O.',
+    realWorldScenario: 'Investigue por que uma tarefa interativa demora a voltar à CPU mesmo depois de terminar a operação de I/O.',
+    learningGoals: [
+      'Distinguir bloqueio por I/O de espera na fila de prontos.',
+      'Comparar prioridade e quantum em execuções controladas.',
+      'Citar eventos do rastro ao justificar uma diferença de espera.'
+    ],
+    mitreTechniques: [],
+    tasks: [
+      {
+        id: 'scheduler-read-baseline',
+        title: 'Ler o cenário de referência',
+        targetOS: 'both',
+        instructions: 'Observe todos os ticks da referência. Localize a conclusão do I/O e a próxima execução da tarefa.',
+        objective: 'Diferencie o evento de conclusão do I/O do momento em que a tarefa recebe CPU.',
+        hint: 'Procure o evento de retorno à fila de prontos e a linha em que a tarefa volta a executar.',
+        schedulerEvidence: 'baseline',
+        evidence: [
+          { label: 'Tick em que o I/O termina', expected: '4' },
+          { label: 'Tick em que a tarefa I/O volta a executar', expected: '5' },
+          { label: 'Estado da tarefa I/O no tick 4', expected: 'pronto' }
+        ]
+      },
+      {
+        id: 'scheduler-compare-policy',
+        title: 'Comparar prioridade e quantum',
+        targetOS: 'both',
+        instructions: 'Conclua os três cenários. Compare o intervalo após o I/O e o tempo da operação entre as políticas.',
+        objective: 'Identifique quais tempos dependem da decisão do escalonador.',
+        hint: 'Compare as métricas de duração de I/O e espera pronta após o I/O.',
+        schedulerEvidence: 'comparison',
+        evidence: [
+          { label: 'Espera pronta após o I/O com prioridade (ticks)', expected: '0' },
+          { label: 'Espera pronta após o I/O com quantum 1 (ticks)', expected: '0' },
+          { label: 'Duração da operação de I/O em todos os cenários (ticks)', expected: '3' }
+        ]
+      }
+    ]
   }
 ];

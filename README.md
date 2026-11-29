@@ -349,3 +349,10 @@ O Lab 06 compara uma leitura bem-sucedida e uma falha no Linux e no
 Windows. Cada tentativa reúne os rastros do processo, da abertura e da
 leitura. O dossiê exportado identifica a revisão do laboratório.
 Consulte a [matriz de homologação](docs/homologacao-lab-06.md).
+
+### Escalonamento e espera por I/O
+
+O Lab 07 compara uma referência com duas variações controladas de
+escalonamento. Avance a linha do tempo por ticks, compare a espera por
+CPU e a duração do I/O e exporte os três rastros no dossiê.
+Veja a [matriz de homologação e o roteiro do piloto](docs/homologacao-lab-07.md).

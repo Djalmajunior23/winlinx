@@ -1,3 +1,4 @@
+import { simulateScheduler } from '../src/core/scheduler';
 import { createLabWorkspaceStore } from '../src/core/labPersistence';
 import { readCustomLabPackage } from '../src/core/customLabPackage';
 import { buildAttemptReport, createLabSession, executeLabCommand, incorrectEvidence, matchesLabObservation, verifyLabState } from '../src/core/labSession';
@@ -529,7 +530,7 @@ test('Pacotes personalizados validam versão e preservam múltiplas tarefas', ()
 });
 
 test('Fontes de evidência dos Labs 02 a 05 correspondem aos registros da tentativa', () => {
-  for (const lab of PRACTICAL_LABS.slice(1).filter(lab => !lab.tasks.some(task => task.traceEvidence))) {
+  for (const lab of PRACTICAL_LABS.slice(1).filter(lab => !lab.tasks.some(task => task.traceEvidence || task.schedulerEvidence))) {
     const session = createLabSession();
     for (const task of lab.tasks.filter(item => item.evidence?.length)) {
       const os = task.targetOS === 'windows' ? 'windows' : 'linux';
@@ -730,4 +731,30 @@ test('Lab comparativo exige rastro coerente com abertura, leitura e código de s
   const report = buildAttemptReport(lab, session);
   assert.equal(report.labRevision, 1);
   assert.equal(report.logs.filter(log => log.executionTrace).length, 4);
+});
+
+test('Escalonamento separa duração do I/O da espera por CPU e preserva rastro parcial', () => {
+  const baseline = simulateScheduler('baseline');
+  const priority = simulateScheduler('priority');
+  const quantum = simulateScheduler('quantum');
+  for (const run of [baseline, priority, quantum]) {
+    assert.equal(run.timeline.length, 10);
+    assert.equal(run.metrics.ioDuration, 3);
+    assert.equal(run.metrics.wakeAt, 4);
+    assert.equal(run.timeline.filter(row => row.io === 'bloqueado').length, 3);
+    assert.equal(run.timeline.filter(row => row.running === 'io').length, 2);
+    assert.deepEqual(run.metrics.response, { io: 0, cpu: 1 });
+  }
+  assert.equal(baseline.timeline[4].io, 'pronto');
+  assert.equal(baseline.metrics.postIOWait, 1);
+  assert.equal(priority.metrics.postIOWait, 0);
+  assert.equal(quantum.metrics.postIOWait, 0);
+
+  const session = createLabSession();
+  session.schedulerProgress.baseline = 4;
+  const lab = PRACTICAL_LABS.find(item => item.simulation === 'scheduler')!;
+  const report = buildAttemptReport(lab, session);
+  assert.equal(report.labRevision, 1);
+  assert.equal(report.scheduling?.baseline.timeline.length, 4);
+  assert.equal(report.scheduling?.baseline.metrics, undefined);
 });

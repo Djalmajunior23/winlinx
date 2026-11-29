@@ -161,6 +161,7 @@ export interface LabTask {
   hint: string;
   validateWithEngineFlag?: boolean;
   validationCommand?: string;
+  schedulerEvidence?: 'baseline' | 'comparison';
   traceEvidence?: { exitCode: number; operation: string; returnCode: number | string };
   alternativeCommands?: string[];
   evidence?: { label: string; expected: string }[];
@@ -172,6 +173,7 @@ export interface LabTask {
 }
 
 export interface LabDefinition {
+  simulation?: 'scheduler';
   revision?: number;
   publication?: { projectId: string; version: number; publishedAt: string };
   id: string;

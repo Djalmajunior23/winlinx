@@ -1,3 +1,4 @@
+import { SCHEDULER_IDS, simulateScheduler, type SchedulerProgress } from './scheduler';
 import { assessInboundTcp } from './networkDefense';
 import { createInitialLinuxFS, createInitialWindowsFS } from './defaultFileSystem';
 import { LinuxSimulatorEngine } from './linuxEngine';
@@ -7,6 +8,7 @@ import type { CommandResult, ForensicLogRecord, LabDefinition, LabTask, OSType }
 export function createLabSession() {
   return {
     revision: 0,
+    schedulerProgress: {} as SchedulerProgress,
     id: globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
     startedAt: new Date().toISOString(),
     linux: new LinuxSimulatorEngine(createInitialLinuxFS()),
@@ -65,7 +67,13 @@ export function buildAttemptReport(lab: LabDefinition, session: LabSession) {
   return {
     version: 1, labId: lab.id, labRevision: lab.revision ?? lab.publication?.version, publication: lab.publication, attemptId: session.id, startedAt: session.startedAt,
     completedTasks: [...session.completed], submittedEvidence: Object.fromEntries(session.answers),
-    logs: session.logs
+    logs: session.logs,
+    scheduling: lab.simulation === 'scheduler' ? Object.fromEntries(SCHEDULER_IDS.map(scenario => {
+      const run = simulateScheduler(scenario);
+      const observed = session.schedulerProgress[scenario] ?? 0;
+      return [scenario, { timeline: run.timeline.slice(0, observed),
+        metrics: observed >= run.timeline.length ? run.metrics : undefined }];
+    })) : undefined
   };
 }
 
