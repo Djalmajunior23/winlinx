@@ -11,15 +11,18 @@ const server = spawn(process.execPath, [
   'node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4174', '--strictPort'
 ], { stdio: 'inherit' });
 const browser = spawn(process.env.WINLINX_CHROME || 'google-chrome', [
-  '--headless', '--no-sandbox', '--disable-dev-shm-usage',
+  '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+  '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
   '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'
-], { stdio: 'ignore' });
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+let startupLog = '';
+browser.stderr.on('data', chunk => { startupLog = (startupLog + chunk.toString()).slice(-1000); });
 let socket;
 let launchError;
 browser.on('error', error => { launchError = error; });
 
-async function waitFor(check, label) {
-  for (let attempt = 0; attempt < 80; attempt++) {
+async function waitFor(check, label, limit = 80) {
+  for (let attempt = 0; attempt < limit; attempt++) {
     if (launchError) throw launchError;
     const result = await check();
     if (result) return result;
@@ -32,7 +35,7 @@ try {
   const debugPort = await waitFor(async () => {
     const info = await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '');
     return info.split('\n')[0];
-  }, 'porta do Chromium');
+  }, 'porta do Chromium', 240);
   await waitFor(async () => (await fetch(origin).catch(() => null))?.ok, 'servidor Vite');
 
   const pages = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
@@ -523,7 +526,8 @@ try {
   console.log('Fluxos de laboratórios, biblioteca e escalonamento verificados.');
 } catch (error) {
   if (process.env.GITHUB_ACTIONS === 'true') {
-    const message = String(error.message).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+    const details = error.message.includes('porta do Chromium') ? `${error.message} · ${startupLog}` : error.message;
+    const message = String(details).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
     console.log(`::error title=Teste Chromium::${message}`);
   }
   throw error;
