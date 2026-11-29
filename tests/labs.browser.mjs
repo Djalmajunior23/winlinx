@@ -513,6 +513,12 @@ try {
   await text('0 de 10 ticks observados');
   assert.deepEqual(errors, []);
   console.log('Fluxos de laboratórios, biblioteca e escalonamento verificados.');
+} catch (error) {
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    const message = String(error.message).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+    console.log(`::error title=Teste Chromium::${message}`);
+  }
+  throw error;
 } finally {
   socket?.close();
   browser.kill();
