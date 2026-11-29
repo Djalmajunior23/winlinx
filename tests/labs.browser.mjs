@@ -123,6 +123,7 @@ try {
     }, 'nova página após recarregar');
   }
 
+  await send('Browser.setDownloadBehavior', {behavior: 'allow', downloadPath: join(profile, 'downloads')});
   await send('Runtime.enable');
   await send('Page.navigate', {url: origin});
   await click('Labs');
@@ -168,6 +169,7 @@ try {
   await click('Labs');
   await click('Verificar estado do alvo', 'Tarefa 5');
   await text('Tentativa atual: 5/5');
+  await text('Dossiê guardado no histórico deste navegador.');
 
   await evaluate(`(() => {
     const create = URL.createObjectURL.bind(URL);
@@ -223,7 +225,12 @@ try {
   await text('Exportar dossiê arquivado');
   await fill('input[type="search"]', 'nao-existe-winlinx');
   await text('Nenhuma tentativa encontrada.');
-  await fill('input[type="search"]', 'Triagem');
+  await evaluate(`(() => {
+    const input = document.querySelector('input[type=search]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Triagem');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await waitFor(() => evaluate(`document.querySelector('input[type=search]').closest('section').innerText.includes('Lab 02: Triagem')`), 'dossiê do Lab 02 no histórico filtrado');
   await click('Exportar dossiê arquivado');
 
   await click('Lab 03');
@@ -331,6 +338,7 @@ try {
   await terminal(`reg add "${registryKey}" /v RunAsPPL /t REG_DWORD /d 1 /f`, 'Windows');
   await click('Verificar estado do alvo', 'Confirmar configuração Windows');
   await text('Tentativa atual: 4/4');
+  await text('Dossiê guardado no histórico deste navegador.');
   await reload();
   await text('Cenário importado');
   await text('Tentativa atual: 4/4');
@@ -361,7 +369,7 @@ try {
   await reload();
   await click('Labs');
   await click('Abrir histórico de tentativas');
-  await text('Cenário importado');
+  await waitFor(() => evaluate(`document.querySelector('input[type=search]').closest('section').innerText.includes('Cenário importado')`), 'dossiê importado no histórico após recarga');
   await click('Exportar dossiê arquivado');
   await click('Dashboard de Módulos');
   await click('Lab Builder (CTF)');
